@@ -57,7 +57,7 @@ validate() {
     -v "$PWD/nginx/templates:/etc/nginx/templates:ro" \
     -v "$PWD/nginx/tls:/etc/nginx/tls:ro" \
     -v "$PWD/$CERT_DIR:/etc/letsencrypt:ro" \
-    nginx:1.31.4-alpine-otel \
+    nginx:1.31.9-alpine-otel \
     sh -c '/docker-entrypoint.sh nginx -t'
 }
 

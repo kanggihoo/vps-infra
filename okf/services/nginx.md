@@ -3,7 +3,7 @@ type: Service
 title: nginx 리버스 프록시
 description: VPS의 public HTTP/HTTPS 진입점.
 tags: [nginx, reverse-proxy, tls, certbot, docker]
-timestamp: 2026-11-27T00:00:00+09:00
+timestamp: 2026-11-29T00:00:00+09:00
 ---
 
 # 개요
@@ -61,7 +61,7 @@ default server(444)로 떨어진다. `CHALLENGE_DOMAINS`와 인증서 SAN에서�
 
 # 로그와 트레이스
 
-- 이미지는 `nginx:1.31.4-alpine-otel`이다. OpenTelemetry 모듈이 요청마다 span을 Alloy(`alloy:4317`)로 보내고
+- 이미지는 `nginx:1.31.9-alpine-otel`이다. OpenTelemetry 모듈이 요청마다 span을 Alloy(`alloy:4317`)로 보내고
   `traceparent`를 백엔드로 전파한다([ADR 0017](../../docs/adr/0017-nginx-starts-traces.md)). Alloy가 없어도 nginx는 기동하고
   export 실패만 error 로그로 남긴다.
 - UptimeRobot과 Alloy blackbox probe 요청은 user agent로 걸러 trace하지 않는다.

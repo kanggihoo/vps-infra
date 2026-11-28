@@ -3,7 +3,7 @@ services:
     # 버전 고정: 움직이는 태그(alpine)는 Dockerfile이 안 바뀌어도
     # 빌드 시점에 따라 로컬과 VPS가 다른 이미지를 갖게 한다.
     # -otel 변형은 같은 nginx에 OpenTelemetry 모듈만 더한 공식 이미지다(ADR 0017).
-    image: nginx:1.31.4-alpine-otel
+    image: nginx:1.31.9-alpine-otel
     container_name: vps-nginx
     restart: unless-stopped
     # certbot은 nginx에 신호를 보낼 수 없으므로 nginx가 하루 한 번 스스로 reload해
