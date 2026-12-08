@@ -17,6 +17,10 @@ server {
     # 떠 있지 않으면 이 도메인만 502가 된다.
     resolver 127.0.0.11 valid=10s ipv6=off;
 
+    # 외부 워커 ingest는 Tailscale 전용 바인딩으로만 접근한다. 공용 도메인에서는 노출하지 않는다.
+    location = /api/ingest { return 404; }
+    location ^~ /api/ingest/ { return 404; }
+
     location / {
         # vps-info compose가 vps_proxy에 붙인 alias. 서비스 이름 `app`은 다른 프로젝트와 겹칠 수 있다.
         set $vps_info_upstream "vps-info-app:8000";
