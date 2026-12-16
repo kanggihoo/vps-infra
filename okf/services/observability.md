@@ -3,14 +3,14 @@ type: Service
 title: 관측 스택 (Grafana·Prometheus·Loki·Tempo·Alloy)
 description: VPS의 메트릭·로그·트레이스를 Alloy 하나로 모아 Grafana에서 조회하고 Mattermost로 알린다.
 tags: [observability, grafana, prometheus, loki, tempo, alloy, monitoring]
-timestamp: 2026-11-27T00:00:00+09:00
+timestamp: 2026-12-16T12:05:00+09:00
 ---
 
 # 개요
 
 `observability/compose.yml`이 띄우는 별도 Compose project(`vps-observability`)다. 결정과 근거는
 [ADR 0016](../../docs/adr/0016-self-hosted-observability.md), 트레이스 규칙은 [ADR 0017](../../docs/adr/0017-nginx-starts-traces.md)에 있다.
-외부에는 `grafana.kkh-hub.tech`만 노출되고 Grafana 자체 로그인(admin)으로 들어간다.
+외부에는 `grafana.kkh-hub.tech`만 노출하고 Tinyauth로 로그인한다.
 
 ```txt
 nginx(otel 모듈) ─ span ─┐
@@ -26,6 +26,7 @@ nginx(otel 모듈) ─ span ─┐
 
 | 경로 | 내용 | 반영 |
 |------|------|------|
+| `observability/docker-state/collect.py` | Docker 상태와 최근 검사 결과를 Alloy에 전달 | 재배포(checksum으로 재생성) |
 | `observability/alloy/config.alloy` | 수집 대상과 경로, cAdvisor 허용 목록, probe 대상 | 재배포(checksum으로 재생성) |
 | `observability/prometheus/prometheus.yml` | 보존 기간·크기 | 재배포 |
 | `observability/loki/config.yaml` | 보존, 캐시 크기 | 재배포 |
@@ -56,20 +57,39 @@ Grafana 생존 확인은 공개 이름 대신 `http://grafana:3000/api/health`�
 - nginx 로그 줄의 `trace_id`는 Tempo 트레이스로 링크된다.
 - 배포 로그는 여기 없다. 각 레포의 GitHub Actions run에서 본다([배포](/services/deploy.md)).
   Jenkins OTel trace·메트릭·빌드 로그는 [ADR 0021](../../docs/adr/0021-remove-jenkins.md)로 끊겼다.
-- 대시보드는 모두 공개 대시보드를 받아 우리 라벨·메트릭에 맞춘 것이다. 직접 만든 것은 없다.
 
-| 대시보드 | 출처 | 맞춘 내용 |
-|---|---|---|
-| `Infra/Node Exporter Full` | grafana.com 1860 rev 45 | 없음 |
-| `Infra/Docker monitoring` | grafana.com 15798 rev 16 | 데이터소스 자리표시자. 디스크 I/O 패널은 cAdvisor diskIO를 꺼서 비어 있다 |
-| `Infra/NGINX Logs` | grafana/jsonnet-libs nginx-mixin `nginx-logs.json`(12559 기반) | 기본 변수 `container=vps-nginx`, geoip 패널 제거 |
+| 대시보드 | 출처와 용도 |
+|---|---|
+| `Infra/Node Exporter Full` | grafana.com 1860 rev 45. VPS 전체 리소스와 디스크 I/O |
+| `Infra/Docker monitoring` | 15798 rev 16에서 출발해 기존 UID를 유지하고 패널을 교체했다. 프로젝트·컨테이너별 상태와 최근 오류, CPU·메모리·송수신량 |
+| `Infra/NGINX Logs` | grafana/jsonnet-libs nginx-mixin(12559 기반). nginx 요청과 응답 통계 |
+| `Observability/Container logs` | Loki에서 프로젝트·서비스·컨테이너별 로그와 오류 추이를 조회한다. 유형은 로그 문구로 필터링한다. 특정 요청은 포함할 문자열로 좁힌다. |
 
-- nginx access log는 Grafana NGINX 연동의 `json_analytics` 포맷에 `level`, `trace_id`, `span_id`만 덧붙인 것이다.
-  필드 이름을 바꾸면 NGINX Logs 대시보드가 깨진다.
+Docker monitoring에서 컨테이너 이름을 누르면 선택한 시간의 로그를 연다. 실행 상태와 Docker healthcheck 결과는 별개다.
+`미설정`은 검사 자체가 없는 경우다. 마지막 검사는 검사 종료 시각이며, 가동 시간은 마지막 시작 이후 경과 시간이다.
+표의 재시작 횟수는 현재 컨테이너의 Docker `RestartCount`다. 컨테이너를 교체하면 새로 센다.
+CPU는 표에서 코어 한 개, 상단에서 호스트 전체를 100%로 본다. 네트워크 수치는 내부 통신도 포함한다.
+
+nginx 로그에서 행을 펼쳐 `View trace`를 누른다. Tempo에서 nginx span을 펼치고 `Logs for this trace`를 누르면
+같은 trace ID의 원본 로그를 찾는다. nginx의 `service.name`은 Loki의 `compose_service`와 같다.
+`service_name`은 컨테이너 이름인 `vps-nginx`라 일치하지 않는다. 외부 감시와 blackbox probe 요청은 trace를 내보내지 않는다.
+Alloy 교체 후 로그만 보이면 nginx의 OTel 전송 오류를 확인한다. 배포 스크립트는 Alloy 컨테이너가 바뀌면
+실행 중인 nginx에서 설정 검사 후 reload해 새 주소를 반영한다.
+
+# Docker 상태 수집
+
+`docker-state`는 15초 간격으로 Docker API에서 목록과 inspect 결과를 읽고 공유 볼륨의 `docker.prom`을 원자적으로 교체한다.
+Alloy의 textfile collector가 15초마다 이 파일을 읽는다. `vps_docker_*`에는 이름·Compose 프로젝트·서비스와 숫자만 담는다.
+환경변수와 검사 출력은 저장하지 않는다. 재시작 대기 중인 컨테이너도 검사하며, 종료한 일회성 작업은 제외한다.
+Docker socket은 읽기 전용으로 마운트해도 호스트 제어 권한이 있다. 이 프로세스는 네트워크 없이 실행하며 외부 요청을 받지 않는다.
+
+VPS의 리소스는 cAdvisor의 `name`으로 묶는다. OrbStack에서 컨테이너별 cgroup을 볼 수 없으면
+`DOCKER_STATE_STATS=1`로 기동해 Docker stats를 추가 수집한다. 없는 시계열만 보완하므로 같은 값을 이중 합산하지 않는다.
+컨테이너별 Disk I/O 수집은 계속 꺼 둔다.
 
 # 수집 규칙 바꾸기
 
-수집 경로와 로그 가공은 모두 `observability/alloy/config.alloy` 한 파일에 있다. 컴포넌트를 선으로 잇는
+Alloy의 수집 경로와 로그 가공은 `observability/alloy/config.alloy` 한 파일에 있다. 컴포넌트를 선으로 잇는
 구조이고(`forward_to`), 로그는 `loki.source.docker` → (가공) → `loki.write` 순서로 흐른다.
 
 - **원칙: 로그 형식은 로그를 만드는 쪽에서 고친다.** 레벨, 필드 이름, 비밀값 제거는 앱 코드나 nginx 설정에서 한다.
@@ -93,7 +113,12 @@ Grafana 생존 확인은 공개 이름 대신 `http://grafana:3000/api/health`�
 |------|------|
 | 디스크 사용률 85% 초과 | `/` 5분 지속 |
 | 메모리 available 500MB 미만 | 2분 지속 |
-| 서브도메인 응답 실패 | `probe_success` 0, 2분 지속. 대상: health, portal, grafana, vps-info |
+| 서브도메인 응답 실패 | `probe_success` 0, 2분 지속. 대상: health, portal, auth, grafana, vps-info |
+| 컨테이너 재시작 반복 | 최근 15분간 자동 재시작 3회 이상. 새 컨테이너는 첫 관측 전에 발생한 횟수도 포함 |
+| 컨테이너 상태 검사 실패 | 실행 중인 컨테이너가 2분 연속 unhealthy |
+| 상주 컨테이너 정지 | 정지 또는 일시정지 2분 지속. 삭제된 컨테이너는 대상에서 빠진다 |
+| 컨테이너 메모리 부족 종료 | cAdvisor OOM 이벤트가 최근 5분간 증가하거나 Docker가 OOM 종료로 표시 |
+| Docker 상태 수집 중단 | 마지막 파일 갱신이 90초보다 오래된 상태가 1분 지속되거나 결과 없음 |
 
 VPS 전체 다운은 외부 UptimeRobot이 `health.kkh-hub.tech`를 5분마다 확인한다(레포 밖 설정).
 
@@ -101,7 +126,7 @@ VPS 전체 다운은 외부 UptimeRobot이 `health.kkh-hub.tech`를 5분마다 �
 
 - 컨테이너는 VPS 공개 IP로 hairpin하지 못한다. 공개 이름은 nginx의 `vps_proxy` alias로 해석되므로
   probe 대상 서브도메인을 늘리면 루트 `compose.yml`의 nginx alias에도 추가한다.
-- 로컬 Docker(OrbStack) VM에는 containerd 소켓이 없어 컨테이너별 메트릭이 비고, 파일시스템 마운트포인트가 VPS와 다르다.
+- 로컬 Docker(OrbStack) VM은 파일시스템 마운트포인트가 VPS와 달라 루트 디스크 알림에 NoData가 나올 수 있다.
 - Alloy는 privileged이고 `docker.sock`을 가진다. 호스트 root에 준하는 권한이다.
 - Prometheus·Loki·Tempo는 `vps_observability` 네트워크에만 있어 다른 앱 컨테이너가 직접 닿지 않는다.
 

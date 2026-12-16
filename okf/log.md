@@ -1,5 +1,8 @@
 # 변경 기록
 
+## 2026-12-16
+* **변경**: [관측 스택](/services/observability.md)에 Docker 상태 수집과 알림 5개, 컨테이너 로그 대시보드를 추가했다. nginx의 trace에서 같은 요청의 Loki 로그를 열도록 서비스 이름을 맞췄다.
+
 ## 2026-11-28
 * **이동**: ADR을 `okf/adr/`에서 [docs/adr/](../docs/adr/index.md)로 옮기고 링크를 갱신했다. ADR은 OKF 번들 밖에 두고, 기능 스펙은 `docs/specs/`에 쓴다.
 * **삭제**: Jenkins 기준이던 `okf/spec/`(0001, 0002)을 지웠다. 내용은 git history에 있다.
