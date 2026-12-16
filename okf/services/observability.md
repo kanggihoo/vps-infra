@@ -3,7 +3,7 @@ type: Service
 title: 관측 스택 (Grafana·Prometheus·Loki·Tempo·Alloy)
 description: VPS의 메트릭·로그·트레이스를 Alloy 하나로 모아 Grafana에서 조회하고 Mattermost로 알린다.
 tags: [observability, grafana, prometheus, loki, tempo, alloy, monitoring]
-timestamp: 2026-12-16T12:26:00+09:00
+timestamp: 2026-12-16T12:39:00+09:00
 ---
 
 # 개요
@@ -43,6 +43,9 @@ Grafana 생존 확인은 공개 이름 대신 `http://grafana:3000/api/health`�
 
 # 조회
 
+자체 개발 서비스의 공통 규격은 `docs/conventions/logging.md`에 있다. Portal은 아직 Go 기본 로거를 쓰고
+vps-info는 JSON과 일반 텍스트가 섞여 있다. nginx access log와 외부 서비스는 각자의 형식을 유지한다.
+
 로그는 Grafana Explore의 LogQL로 본다. `docker logs`는 관측 스택 자체가 죽었을 때만 쓴다.
 
 ```logql
@@ -71,7 +74,10 @@ Docker monitoring에서 컨테이너 이름을 누르면 선택한 시간의 로
 CPU는 표에서 코어 한 개, 상단에서 호스트 전체를 100%로 본다. 네트워크 수치는 내부 통신도 포함한다.
 
 `Focused`는 관측 스택의 info 로그, 앱의 일반 요청 시작·완료 메시지, 반복되는 probe와 조회 취소 등을 기본 화면에서 숨긴다.
-`Raw`를 선택하면 같은 검색 조건으로 원문을 본다. Loki의 `detected_level`과 줄 시작의 비정상 종료 문구로 심각도를 구분한다.
+`Raw`를 선택하면 같은 검색 조건으로 원문을 본다. 두 대시보드 모두 JSON의 `level`을 우선한다.
+기존 텍스트 로그에는 줄 시작의 비정상 종료 문구와 Loki의 `detected_level`을 사용한다. 분류할 수 없으면 `Other`로 표시한다.
+`Errors and crashes`에는 Error와 Fatal을 함께 표시한다. `Focused`는 `msg` 옆에 식별자, 소요 시간, 예외 유형과 메시지를 보여 준다.
+행을 펼치면 `event_time`에서 앱이 남긴 `time`을 확인할 수 있다. 목록의 시간축은 Loki에 저장된 시각을 따른다.
 Grafana가 기록한 쿼리에 `error`라는 단어가 있어도 로그 레벨이 info면 오류로 세지 않는다.
 Tempo 3.1에서 BackendScheduler가 작업을 기다리다 `NotFound desc = no jobs found`를 반환한 경우는 기본 화면에서 제외한다.
 저장소 장애나 다른 scheduler 오류는 제외하지 않는다.
