@@ -1,6 +1,7 @@
 # ============================================================
 # 관측 스택 Compose project (ADR 0016)
 #
+#   docker-state  Docker 상태와 실제 재시작 횟수를 읽어 Alloy에 전달한다.
 #   alloy       수집기. 메트릭·로그·트레이스를 모아 아래 셋으로 보낸다
 #   prometheus  메트릭 저장소
 #   loki        로그 저장소
@@ -25,6 +26,32 @@
 name: vps-observability
 
 services:
+  # Docker socket은 :ro여도 호스트를 제어할 수 있다. 외부 입력·네트워크 없이
+  # 고정된 GET 요청만 실행하고 선택한 숫자와 이름만 공유 볼륨에 쓴다.
+  docker-state:
+    image: python:3.12-slim-bookworm
+    container_name: vps-docker-state
+    command: ["python", "-IB", "/collector/collect.py"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    restart: unless-stopped
+    environment:
+      CONFIG_SUM: ${DOCKER_STATE_CONFIG_SUM:-}
+      DOCKER_STATE_STATS: ${DOCKER_STATE_STATS:-0}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./docker-state:/collector:ro
+      - docker-metrics:/metrics
+    healthcheck:
+      test: ["CMD", "python", "-I", "-c", "import os,time,sys; sys.exit(time.time()-os.stat('/metrics/docker.prom').st_mtime > 75)"]
+      interval: 30s
+      start_period: 30s
+      timeout: 5s
+      retries: 2
+
   # ----------------------------------------------------------
   # Alloy: 수집기. 설정은 ./alloy/config.alloy
   # ----------------------------------------------------------
@@ -65,6 +92,7 @@ services:
       # 설정 폴더. 파일이 아니라 폴더를 마운트한다. git pull은 파일을 새로 만들어 바꿔치기하므로
       # 파일 단위 마운트는 옛 파일을 계속 붙잡는다.
       - ./alloy:/etc/alloy:ro
+      - docker-metrics:/docker-metrics:ro
       - alloy-data:/var/lib/alloy/data
       # 호스트 메트릭(prometheus.exporter.unix)이 읽는 호스트 경로. config.alloy가 /host/*를 본다.
       - /proc:/host/proc:ro
@@ -75,7 +103,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       # Docker 29의 cAdvisor docker factory는 containerd 소켓으로 컨테이너를 찾는다.
       # 없으면 컨테이너 이름 없이 루트 cgroup만 나온다. 로컬 Docker(OrbStack) VM에는 이 소켓이 없어
-      # 로컬에서는 컨테이너별 메트릭이 비는 것이 정상이다.
+      # 로컬에서는 DOCKER_STATE_STATS=1로 Docker stats를 추가 수집할 수 있다.
       - /run/containerd:/run/containerd:ro
       # cAdvisor가 컨테이너 메타데이터를 읽는 경로.
       - /var/lib/docker:/var/lib/docker:ro
@@ -218,6 +246,7 @@ networks:
 # 데이터는 모두 named volume에 둔다. 컨테이너를 지우고 다시 만들어도 남는다.
 # 이름을 고정해(vps_*) compose project 이름이 바뀌어도 같은 볼륨을 쓰게 한다.
 volumes:
+  docker-metrics:
   alloy-data:
     name: vps_alloy_data
   prometheus-data:

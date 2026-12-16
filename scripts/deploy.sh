@@ -131,17 +131,26 @@ config_checksum() {
 
 deploy_observability() {
   echo "[deploy] applying observability"
+  DOCKER_STATE_CONFIG_SUM="$(config_checksum observability/docker-state)"
   ALLOY_CONFIG_SUM="$(config_checksum observability/alloy)"
   PROMETHEUS_CONFIG_SUM="$(config_checksum observability/prometheus)"
   LOKI_CONFIG_SUM="$(config_checksum observability/loki)"
   TEMPO_CONFIG_SUM="$(config_checksum observability/tempo)"
   GRAFANA_CONFIG_SUM="$(config_checksum observability/grafana/provisioning)"
-  export ALLOY_CONFIG_SUM PROMETHEUS_CONFIG_SUM LOKI_CONFIG_SUM TEMPO_CONFIG_SUM GRAFANA_CONFIG_SUM
+  export DOCKER_STATE_CONFIG_SUM ALLOY_CONFIG_SUM PROMETHEUS_CONFIG_SUM LOKI_CONFIG_SUM TEMPO_CONFIG_SUM GRAFANA_CONFIG_SUM
 
   local obs=(docker compose -f observability/compose.yml --env-file .env)
   "${obs[@]}" config >/dev/null
   "${obs[@]}" pull --ignore-buildable
+  local previous_alloy
+  previous_alloy="$("${obs[@]}" ps -q alloy)"
   "${obs[@]}" up -d --wait --wait-timeout 180
+
+  # nginx otel 모듈은 기존 Alloy의 IP를 계속 쓸 수 있다. 교체됐을 때만 worker가 다시 해석하게 한다.
+  if [ "$previous_alloy" != "$("${obs[@]}" ps -q alloy)" ] && [ -n "$(docker compose ps -q nginx)" ]; then
+    docker compose exec -T nginx nginx -t
+    docker compose exec -T nginx nginx -s reload
+  fi
 
   # up --wait는 컨테이너가 뜬 순간 통과한다. 설정 오류로 기동 직후 죽고 재시작을 반복하는
   # 컨테이너(Alloy 설정 평가 실패 등)는 놓치므로, 잠시 뒤 재시작 횟수가 늘지 않았는지 본다.

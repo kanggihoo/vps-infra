@@ -77,7 +77,7 @@ groups:
     rules:
       # 루트 파일시스템 사용률. 디스크가 가득 차면 Docker, DB, 로그가 모두 멈춘다.
       - uid: disk-usage-high
-        title: 디스크 사용률 85% 초과
+        title: High disk usage
         condition: C
         for: 5m
         noDataState: NoData
@@ -85,7 +85,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $labels.mountpoint }} 사용률 {{ printf \"%.0f\" $values.B.Value }}%"
+          summary: "{{ $labels.mountpoint }} is {{ printf \"%.0f\" $values.B.Value }}% full"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -110,7 +110,7 @@ groups:
 
       # 사용 가능 메모리. swap이 없어 메모리가 바닥나면 OOM으로 프로세스가 바로 죽는다.
       - uid: memory-available-low
-        title: 메모리 available 500MB 미만
+        title: Low available memory
         condition: C
         for: 2m
         noDataState: NoData
@@ -118,7 +118,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "available {{ printf \"%.0f\" $values.B.Value }}MB"
+          summary: "{{ printf \"%.0f\" $values.B.Value }} MiB of available memory"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -143,7 +143,7 @@ groups:
       # 서브도메인 응답. config.alloy의 blackbox probe 대상(health, portal, grafana, vps-info)마다
       # 따로 판정하고, 실패한 대상의 이름(job 라벨)이 메시지에 찍힌다.
       - uid: probe-failed
-        title: 서브도메인 응답 실패
+        title: HTTP probe failed
         condition: C
         for: 2m
         # probe 결과 자체가 없으면 Alloy나 수집이 멈춘 것이다. 응답 실패와 같이 알린다.
@@ -152,7 +152,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $labels.job }} 응답 실패"
+          summary: "{{ $labels.job }} failed its HTTP probe"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -173,3 +173,161 @@ groups:
               expression: B
               conditions:
                 - evaluator: { type: lt, params: [1] } # B < 1, 즉 실패
+
+      # Docker Engine에서 15초마다 읽는다. 새 컨테이너는 첫 관측 전 재시작까지 포함한다.
+      # 같은 이름으로 다시 배포하면 RestartCount가 0부터 시작한다.
+      - uid: docker-restarts
+        title: Container restart loop
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.name }} restarted at least 3 times in 15 minutes"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (vps_docker_restarts_total and (time() - vps_docker_created_seconds < 900))
+                or (vps_docker_restarts_total - min_over_time(vps_docker_restarts_total[15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+
+      - uid: docker-health
+        title: Container unhealthy
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.name }} has been unhealthy for 2 minutes"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (vps_docker_health == bool 0) and (vps_docker_status == 1)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: docker-stopped
+        title: Container stopped
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.name }} has been stopped or paused for 2 minutes"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                (vps_docker_status == bool 0) + (vps_docker_status == bool 3)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: docker-oom
+        title: Container out of memory
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.name }} was killed due to memory pressure"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max by (name) (increase(container_oom_events_total{name!=""}[5m]) or max_over_time(vps_docker_oom_killed[5m]))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: docker-state-stale
+        title: Docker metrics stale
+        condition: C
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "Docker metrics have not refreshed for over 90 seconds"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                time() - max(vps_docker_collected_seconds)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [90] }

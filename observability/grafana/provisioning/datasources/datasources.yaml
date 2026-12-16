@@ -63,10 +63,10 @@ datasources:
         spanEndTimeShift: "5m"
         # 로그를 trace_id로 걸러 그 요청의 로그만 보인다.
         filterByTraceID: true
-        # span의 service.name(nginx 등)을 Loki의 service_name 라벨로 매칭한다.
+        # nginx span의 service.name은 nginx다. Loki의 service_name은 vps-nginx이므로 compose_service로 찾는다.
         tags:
           - key: service.name
-            value: service_name
+            value: compose_service
       # 트레이스 화면에 span 관계를 그래프로 보여 준다.
       nodeGraph:
         enabled: true

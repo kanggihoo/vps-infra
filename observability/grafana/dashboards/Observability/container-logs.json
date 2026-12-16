@@ -1,0 +1,343 @@
+{
+  "uid": "vps-container-logs",
+  "title": "Container logs",
+  "timezone": "browser",
+  "editable": false,
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "version": 1,
+  "tags": [
+    "docker",
+    "loki"
+  ],
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "project",
+        "label": "Project",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": "label_values(compose_project)",
+        "definition": "label_values(compose_project)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "type": "query",
+        "name": "service",
+        "label": "Service",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": "label_values({container=~\".+\",compose_project=~\"$project\"}, compose_service)",
+        "definition": "label_values({container=~\".+\",compose_project=~\"$project\"}, compose_service)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "type": "query",
+        "name": "container",
+        "label": "Container",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": "label_values({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\"}, container)",
+        "definition": "label_values({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\"}, container)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "type": "custom",
+        "name": "level",
+        "label": "Level",
+        "query": "All,Fatal,Error,Warn,Info,Debug,Trace,Other",
+        "current": {
+          "text": "All",
+          "value": "All"
+        },
+        "options": []
+      },
+      {
+        "type": "custom",
+        "name": "view",
+        "label": "View",
+        "query": "Focused,Raw",
+        "current": {
+          "text": "Focused",
+          "value": "Focused"
+        },
+        "options": []
+      },
+      {
+        "name": "search",
+        "type": "textbox",
+        "label": "Search",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Docker monitoring",
+      "url": "/d/m0arCBf7k/docker-monitoring",
+      "icon": "external link",
+      "keepTime": true,
+      "includeVars": true,
+      "targetBlank": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Log volume",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (severity) (count_over_time({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |= \"$search\" | json log_level=\"level\", body=\"msg\" | drop __error__, __error_details__ | regexp `(?i)^(?P<crash>panic:|fatal( error)?:|error:|uncaught|failed running | *throw er;| *unhandled .error. event)` | label_format severity=`{{ if eq .log_level \"trace\" \"debug\" \"info\" \"warn\" \"error\" \"fatal\" }}{{ title .log_level }}{{ else if .crash }}Error{{ else if eq .detected_level \"critical\" \"panic\" \"fatal\" }}Fatal{{ else if eq .detected_level \"warning\" }}Warn{{ else if eq .detected_level \"error\" \"warn\" \"info\" \"debug\" \"trace\" }}{{ title .detected_level }}{{ else }}Other{{ end }}` | drop log_level, crash | label_format routine=`{{ if or (eq .compose_service \"preview-receiver\") (and (eq .compose_project \"vps-observability\") (eq .severity \"Info\")) (and (eq .container \"vps-tempo\") (contains \"code = NotFound desc = no jobs found\" (__line__)) (or (contains \"caller=backendworker.go:\" (__line__)) (contains \"/tempopb.BackendScheduler/Next\" (__line__)))) (and (eq .container \"vps-grafana\") (contains \"context canceled\" (__line__))) (and (eq .container \"vps-loki\") (contains \"component=querier\" (__line__)) (contains \"code = Canceled desc = context canceled\" (__line__))) (and (eq .container \"vps-info-app-1\") (eq .severity \"Info\") (eq .body \"incoming request\" \"request completed\")) (and (eq .container \"vps-nginx\") (eq .severity \"Info\") (or (contains \"blackbox\" (lower (__line__))) (contains \"uptimerobot\" (lower (__line__))))) }}yes{{ else }}no{{ end }}` | label_format visible=`{{ if or (eq \"$view\" \"Raw\") (eq .routine \"no\") }}yes{{ end }}` | visible=\"yes\" | label_format selected=`{{ if or (eq \"$level\" \"All\") (eq .severity \"$level\") }}yes{{ end }}` | selected=\"yes\" | keep severity [$__auto]))",
+          "legendFormat": "{{severity}}",
+          "editorMode": "code",
+          "queryType": "range",
+          "maxLines": 300
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "width": 206
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 65,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Fatal"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "dark-red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Warn"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Info"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Debug"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trace"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "gray"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Counts by JSON level. Unstructured logs use runtime crash markers and Loki severity detection."
+    },
+    {
+      "id": 3,
+      "type": "logs",
+      "title": "Logs",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 20
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |= \"$search\" | json log_level=\"level\", body=\"msg\" | drop __error__, __error_details__ | regexp `(?i)^(?P<crash>panic:|fatal( error)?:|error:|uncaught|failed running | *throw er;| *unhandled .error. event)` | label_format severity=`{{ if eq .log_level \"trace\" \"debug\" \"info\" \"warn\" \"error\" \"fatal\" }}{{ title .log_level }}{{ else if .crash }}Error{{ else if eq .detected_level \"critical\" \"panic\" \"fatal\" }}Fatal{{ else if eq .detected_level \"warning\" }}Warn{{ else if eq .detected_level \"error\" \"warn\" \"info\" \"debug\" \"trace\" }}{{ title .detected_level }}{{ else }}Other{{ end }}` | drop log_level, crash | label_format routine=`{{ if or (eq .compose_service \"preview-receiver\") (and (eq .compose_project \"vps-observability\") (eq .severity \"Info\")) (and (eq .container \"vps-tempo\") (contains \"code = NotFound desc = no jobs found\" (__line__)) (or (contains \"caller=backendworker.go:\" (__line__)) (contains \"/tempopb.BackendScheduler/Next\" (__line__)))) (and (eq .container \"vps-grafana\") (contains \"context canceled\" (__line__))) (and (eq .container \"vps-loki\") (contains \"component=querier\" (__line__)) (contains \"code = Canceled desc = context canceled\" (__line__))) (and (eq .container \"vps-info-app-1\") (eq .severity \"Info\") (eq .body \"incoming request\" \"request completed\")) (and (eq .container \"vps-nginx\") (eq .severity \"Info\") (or (contains \"blackbox\" (lower (__line__))) (contains \"uptimerobot\" (lower (__line__))))) }}yes{{ else }}no{{ end }}` | label_format visible=`{{ if or (eq \"$view\" \"Raw\") (eq .routine \"no\") }}yes{{ end }}` | visible=\"yes\" | label_format selected=`{{ if or (eq \"$level\" \"All\") (eq .severity \"$level\") }}yes{{ end }}` | selected=\"yes\" | json event_time=\"time\", elapsed=\"durationMs\", req_id=\"reqId\", feed_id=\"feedId\", entry_id=\"entryId\", error_type=\"err.type\", error_message=\"err.message\", legacy_error=\"error\", tid=\"trace_id\", sid=\"span_id\", method=\"request_method\", path=\"request_uri\", host=\"http_host\", code=\"status\", duration=\"request_time\", request=\"req.url\", response=\"res.statusCode\" | drop __error__, __error_details__ | logfmt note=\"msg\", reason=\"err\" | drop __error__, __error_details__ | label_format detected_level=`{{ if eq .severity \"Other\" }}unknown{{ else }}{{lower .severity}}{{ end }}`, trace_id=`{{ or .tid .trace_id }}`, span_id=`{{ or .sid .span_id }}` | line_format `{{ if eq \"$view\" \"Raw\" }}{{ __line__ }}{{ else }}{{.container}}  │  {{ if and .method .path }}{{ .method }} {{ .host }}{{ .path }} · {{ .code }} · {{ .duration }}s{{ else if .body }}{{ .body }}{{ if .feed_id }} · {{ .feed_id }}{{ end }}{{ if .entry_id }} · entry={{ .entry_id }}{{ end }}{{ if .req_id }} · req={{ .req_id }}{{ end }}{{ if .request }} · {{ .request }}{{ end }}{{ if .response }} · {{ .response }}{{ end }}{{ if .elapsed }} · {{ .elapsed }}ms{{ end }}{{ if .error_type }} · {{ .error_type }}{{ end }}{{ if and .error_message (ne .error_message .body) }} · {{ .error_message }}{{ else if and .legacy_error (ne .legacy_error .body) }} · {{ .legacy_error }}{{ end }}{{ else if .note }}{{ .note }}{{ if .reason }} · {{ .reason }}{{ end }}{{ else }}{{ __line__ }}{{ end }}{{ end }}` | keep container, detected_level, event_time, trace_id, span_id | drop trace_id=\"\", span_id=\"\", event_time=\"\"",
+          "legendFormat": "",
+          "editorMode": "code",
+          "queryType": "range",
+          "maxLines": 300
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": false,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showControls": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Focused shows messages, request and entry IDs, durations and errors. Expand a row for trace and span IDs. Raw shows original lines including routine traffic."
+    }
+  ]
+}
