@@ -1,0 +1,284 @@
+{
+  "uid": "vps-container-logs",
+  "title": "Container logs",
+  "timezone": "browser",
+  "editable": false,
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "version": 1,
+  "tags": [
+    "docker",
+    "loki"
+  ],
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "project",
+        "label": "프로젝트",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": "label_values(compose_project)",
+        "definition": "label_values(compose_project)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "type": "query",
+        "name": "service",
+        "label": "서비스",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": "label_values({container=~\".+\",compose_project=~\"$project\"}, compose_service)",
+        "definition": "label_values({container=~\".+\",compose_project=~\"$project\"}, compose_service)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "type": "query",
+        "name": "container",
+        "label": "컨테이너",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": "label_values({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\"}, container)",
+        "definition": "label_values({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\"}, container)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "type": "custom",
+        "name": "level",
+        "label": "유형",
+        "query": "전체 : ^,오류 : (?i)(error|uncaught|fatal|panic:|out of memory|critical),경고 : (?i)warn,정보 : (?i)(level=info|\"level\": *\"info\"|^info)",
+        "current": {
+          "text": "전체",
+          "value": "^"
+        },
+        "options": []
+      },
+      {
+        "type": "textbox",
+        "name": "search",
+        "label": "포함할 문자열",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Docker monitoring",
+      "url": "/d/m0arCBf7k/docker-monitoring",
+      "icon": "external link",
+      "keepTime": true,
+      "includeVars": true,
+      "targetBlank": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "로그 수 · 컨테이너별",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 14,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (container) (count_over_time({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |~ `${level:raw}` |= \"$search\" [$__auto]))",
+          "legendFormat": "{{container}}",
+          "editorMode": "code",
+          "queryType": "range",
+          "maxLines": 300
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "width": 206
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 65,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "description": "선택한 조건과 시간 구간에 포함된 로그 줄 수입니다."
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "오류 및 비정상 종료",
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 10,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (container) (count_over_time({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |~ `${level:raw}` |= \"$search\" |~ `(?i)(unhandled .error. event|uncaught|fatal|panic:|out of memory|level=(error|critical)|\"level\":\\s*\"(error|fatal|critical)\"|^error[: ])` [$__auto]))",
+          "legendFormat": "{{container}}",
+          "editorMode": "code",
+          "queryType": "range",
+          "maxLines": 300
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "width": 206
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 65,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "description": "JSON 레벨 및 비정상 종료 문구를 함께 찾습니다."
+    },
+    {
+      "id": 3,
+      "type": "logs",
+      "title": "로그 상세",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 20
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |~ `${level:raw}` |= \"$search\" | keep container, detected_level, trace_id",
+          "legendFormat": "",
+          "editorMode": "code",
+          "queryType": "range",
+          "maxLines": 300
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "showControls": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "최근 300줄을 표시합니다. 유형은 텍스트 패턴으로 분류합니다. nginx 요청은 로그 상세의 View trace로 연결됩니다."
+    }
+  ]
+}
