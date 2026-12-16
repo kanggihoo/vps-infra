@@ -19,6 +19,13 @@ jobs:
           docker compose config >/dev/null
           docker compose -f observability/compose.yml --env-file .env config >/dev/null
 
+      - name: Test Docker metrics and dashboard JSON
+        run: |
+          python3 -B -m unittest discover -s observability/docker-state
+          for dashboard in observability/grafana/dashboards/*/*.json; do
+            jq -e '.uid and .title and (.panels | length > 0)' "$dashboard" >/dev/null
+          done
+
       # 로컬 모드와 VPS 모드로 렌더해 `nginx -t`로 문법을 본다. 로컬에서도 같은 스크립트를 쓴다.
       - name: Validate nginx templates
         run: ./scripts/test-nginx-templates.sh
