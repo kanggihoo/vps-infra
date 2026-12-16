@@ -11,7 +11,7 @@
     "loki"
   ],
   "time": {
-    "from": "now-1h",
+    "from": "now-30m",
     "to": "now"
   },
   "templating": {
@@ -19,7 +19,7 @@
       {
         "type": "query",
         "name": "project",
-        "label": "프로젝트",
+        "label": "Project",
         "datasource": {
           "type": "loki",
           "uid": "loki"
@@ -39,7 +39,7 @@
       {
         "type": "query",
         "name": "service",
-        "label": "서비스",
+        "label": "Service",
         "datasource": {
           "type": "loki",
           "uid": "loki"
@@ -59,7 +59,7 @@
       {
         "type": "query",
         "name": "container",
-        "label": "컨테이너",
+        "label": "Container",
         "datasource": {
           "type": "loki",
           "uid": "loki"
@@ -79,18 +79,29 @@
       {
         "type": "custom",
         "name": "level",
-        "label": "유형",
-        "query": "전체 : ^,오류 : (?i)(error|uncaught|fatal|panic:|out of memory|critical),경고 : (?i)warn,정보 : (?i)(level=info|\"level\": *\"info\"|^info)",
+        "label": "Level",
+        "query": "All,Error,Warning,Info,Other",
         "current": {
-          "text": "전체",
-          "value": "^"
+          "text": "All",
+          "value": "All"
         },
         "options": []
       },
       {
-        "type": "textbox",
+        "type": "custom",
+        "name": "view",
+        "label": "View",
+        "query": "Focused,Raw",
+        "current": {
+          "text": "Focused",
+          "value": "Focused"
+        },
+        "options": []
+      },
+      {
         "name": "search",
-        "label": "포함할 문자열",
+        "type": "textbox",
+        "label": "Search",
         "query": "",
         "current": {
           "text": "",
@@ -114,12 +125,12 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "로그 수 · 컨테이너별",
+      "title": "Log volume",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 14,
-        "h": 7
+        "w": 24,
+        "h": 6
       },
       "datasource": {
         "type": "loki",
@@ -132,8 +143,8 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (container) (count_over_time({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |~ `${level:raw}` |= \"$search\" [$__auto]))",
-          "legendFormat": "{{container}}",
+          "expr": "sum by (severity) (count_over_time({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |= \"$search\" | regexp `(?i)^(?P<crash>panic:|fatal( error)?:|error:|uncaught|failed running | *throw er;| *unhandled .error. event)` | label_format severity=`{{ if or .crash (eq .detected_level \"error\" \"fatal\" \"critical\" \"panic\") }}Error{{ else if or (eq .detected_level \"warn\") (eq .detected_level \"warning\") }}Warning{{ else if eq .detected_level \"info\" }}Info{{ else }}Other{{ end }}` | label_format routine=`{{ if or (eq .compose_service \"preview-receiver\") (and (eq .compose_project \"vps-observability\") (eq .severity \"Info\")) (and (eq .container \"vps-tempo\") (contains \"code = NotFound desc = no jobs found\" (__line__)) (or (contains \"caller=backendworker.go:\" (__line__)) (contains \"/tempopb.BackendScheduler/Next\" (__line__)))) (and (eq .container \"vps-grafana\") (contains \"context canceled\" (__line__))) (and (eq .container \"vps-loki\") (contains \"component=querier\" (__line__)) (contains \"code = Canceled desc = context canceled\" (__line__))) (and (eq .container \"vps-info-app-1\") (eq .severity \"Info\") (or (contains \"incoming request\" (__line__)) (contains \"request completed\" (__line__)))) (and (eq .container \"vps-nginx\") (eq .severity \"Info\") (or (contains \"blackbox\" (lower (__line__))) (contains \"uptimerobot\" (lower (__line__))))) }}yes{{ else }}no{{ end }}` | label_format visible=`{{ if or (eq \"$view\" \"Raw\") (eq .routine \"no\") }}yes{{ end }}` | visible=\"yes\" | label_format selected=`{{ if or (eq \"$level\" \"All\") (eq .severity \"$level\") }}yes{{ end }}` | selected=\"yes\" [$__auto]))",
+          "legendFormat": "{{severity}}",
           "editorMode": "code",
           "queryType": "range",
           "maxLines": 300
@@ -166,82 +177,85 @@
             "lineWidth": 1,
             "fillOpacity": 65,
             "showPoints": "never",
-            "spanNulls": false
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
           }
         },
-        "overrides": []
-      },
-      "description": "선택한 조건과 시간 구간에 포함된 로그 줄 수입니다."
-    },
-    {
-      "id": 2,
-      "type": "timeseries",
-      "title": "오류 및 비정상 종료",
-      "gridPos": {
-        "x": 14,
-        "y": 0,
-        "w": 10,
-        "h": 7
-      },
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
           },
-          "expr": "sum by (container) (count_over_time({container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |~ `${level:raw}` |= \"$search\" |~ `(?i)(unhandled .error. event|uncaught|fatal|panic:|out of memory|level=(error|critical)|\"level\":\\s*\"(error|fatal|critical)\"|^error[: ])` [$__auto]))",
-          "legendFormat": "{{container}}",
-          "editorMode": "code",
-          "queryType": "range",
-          "maxLines": 300
-        }
-      ],
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "lastNotNull"
-          ],
-          "width": 206
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "color": {
-            "mode": "palette-classic"
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Warning"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
           },
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 65,
-            "showPoints": "never",
-            "spanNulls": false
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Info"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
           }
-        },
-        "overrides": []
+        ]
       },
-      "description": "JSON 레벨 및 비정상 종료 문구를 함께 찾습니다."
+      "description": "Log lines per interval, grouped by severity. Raw includes routine activity."
     },
     {
       "id": 3,
       "type": "logs",
-      "title": "로그 상세",
+      "title": "Logs",
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 6,
         "w": 24,
         "h": 20
       },
@@ -256,7 +270,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |~ `${level:raw}` |= \"$search\" | keep container, detected_level, trace_id",
+          "expr": "{container=~\".+\",compose_project=~\"$project\",compose_service=~\"$service\",container=~\"$container\"} |= \"$search\" | regexp `(?i)^(?P<crash>panic:|fatal( error)?:|error:|uncaught|failed running | *throw er;| *unhandled .error. event)` | label_format severity=`{{ if or .crash (eq .detected_level \"error\" \"fatal\" \"critical\" \"panic\") }}Error{{ else if or (eq .detected_level \"warn\") (eq .detected_level \"warning\") }}Warning{{ else if eq .detected_level \"info\" }}Info{{ else }}Other{{ end }}` | label_format routine=`{{ if or (eq .compose_service \"preview-receiver\") (and (eq .compose_project \"vps-observability\") (eq .severity \"Info\")) (and (eq .container \"vps-tempo\") (contains \"code = NotFound desc = no jobs found\" (__line__)) (or (contains \"caller=backendworker.go:\" (__line__)) (contains \"/tempopb.BackendScheduler/Next\" (__line__)))) (and (eq .container \"vps-grafana\") (contains \"context canceled\" (__line__))) (and (eq .container \"vps-loki\") (contains \"component=querier\" (__line__)) (contains \"code = Canceled desc = context canceled\" (__line__))) (and (eq .container \"vps-info-app-1\") (eq .severity \"Info\") (or (contains \"incoming request\" (__line__)) (contains \"request completed\" (__line__)))) (and (eq .container \"vps-nginx\") (eq .severity \"Info\") (or (contains \"blackbox\" (lower (__line__))) (contains \"uptimerobot\" (lower (__line__))))) }}yes{{ else }}no{{ end }}` | label_format visible=`{{ if or (eq \"$view\" \"Raw\") (eq .routine \"no\") }}yes{{ end }}` | visible=\"yes\" | label_format selected=`{{ if or (eq \"$level\" \"All\") (eq .severity \"$level\") }}yes{{ end }}` | selected=\"yes\" | json body=\"msg\", method=\"request_method\", path=\"request_uri\", host=\"http_host\", code=\"status\", duration=\"request_time\", tid=\"trace_id\", feed=\"feedId\", why=\"error\", request=\"req.url\", response=\"res.statusCode\" | drop __error__, __error_details__ | logfmt note=\"msg\", reason=\"err\" | drop __error__, __error_details__ | label_format trace_id=`{{if .tid}}{{.tid}}{{else}}{{.trace_id}}{{end}}` | line_format `{{ if eq \"$view\" \"Raw\" }}{{ __line__ }}{{ else }}{{.container}}  │  {{ if and .method .path }}{{ .method }} {{ .host }}{{ .path }} · {{ .code }} · {{ .duration }}s{{ else if .body }}{{ if .feed }}{{ .feed }} · {{ end }}{{ .body }}{{ if .request }} · {{ .request }}{{ end }}{{ if .response }} · {{ .response }}{{ end }}{{ if .why }} · {{ .why }}{{ end }}{{ else if .note }}{{ .note }}{{ if .reason }} · {{ .reason }}{{ end }}{{ else }}{{ __line__ }}{{ end }}{{ end }}` | keep container, detected_level, trace_id | drop trace_id=\"\"",
           "legendFormat": "",
           "editorMode": "code",
           "queryType": "range",
@@ -265,9 +279,9 @@
       ],
       "options": {
         "showTime": true,
-        "showLabels": true,
+        "showLabels": false,
         "showCommonLabels": false,
-        "wrapLogMessage": true,
+        "wrapLogMessage": false,
         "sortOrder": "Descending",
         "dedupStrategy": "none",
         "enableLogDetails": true,
@@ -278,7 +292,7 @@
         "defaults": {},
         "overrides": []
       },
-      "description": "최근 300줄을 표시합니다. 유형은 텍스트 패턴으로 분류합니다. nginx 요청은 로그 상세의 View trace로 연결됩니다."
+      "description": "Focused hides routine traffic and shows the main message. Use Raw for original lines. Expand a traced request and select View trace to open the waterfall."
     }
   ]
 }

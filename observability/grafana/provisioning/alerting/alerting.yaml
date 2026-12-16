@@ -77,7 +77,7 @@ groups:
     rules:
       # 루트 파일시스템 사용률. 디스크가 가득 차면 Docker, DB, 로그가 모두 멈춘다.
       - uid: disk-usage-high
-        title: 디스크 사용률 85% 초과
+        title: High disk usage
         condition: C
         for: 5m
         noDataState: NoData
@@ -85,7 +85,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $labels.mountpoint }} 사용률 {{ printf \"%.0f\" $values.B.Value }}%"
+          summary: "{{ $labels.mountpoint }} is {{ printf \"%.0f\" $values.B.Value }}% full"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -110,7 +110,7 @@ groups:
 
       # 사용 가능 메모리. swap이 없어 메모리가 바닥나면 OOM으로 프로세스가 바로 죽는다.
       - uid: memory-available-low
-        title: 메모리 available 500MB 미만
+        title: Low available memory
         condition: C
         for: 2m
         noDataState: NoData
@@ -118,7 +118,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "available {{ printf \"%.0f\" $values.B.Value }}MB"
+          summary: "{{ printf \"%.0f\" $values.B.Value }} MiB of available memory"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -143,7 +143,7 @@ groups:
       # 서브도메인 응답. config.alloy의 blackbox probe 대상(health, portal, grafana, vps-info)마다
       # 따로 판정하고, 실패한 대상의 이름(job 라벨)이 메시지에 찍힌다.
       - uid: probe-failed
-        title: 서브도메인 응답 실패
+        title: HTTP probe failed
         condition: C
         for: 2m
         # probe 결과 자체가 없으면 Alloy나 수집이 멈춘 것이다. 응답 실패와 같이 알린다.
@@ -152,7 +152,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $labels.job }} 응답 실패"
+          summary: "{{ $labels.job }} failed its HTTP probe"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -177,7 +177,7 @@ groups:
       # Docker Engine에서 15초마다 읽는다. 새 컨테이너는 첫 관측 전 재시작까지 포함한다.
       # 같은 이름으로 다시 배포하면 RestartCount가 0부터 시작한다.
       - uid: docker-restarts
-        title: 컨테이너 재시작 반복
+        title: Container restart loop
         condition: C
         for: 0s
         noDataState: OK
@@ -185,7 +185,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $labels.name }} · 15분 내 자동 재시작 3회 이상"
+          summary: "{{ $labels.name }} restarted at least 3 times in 15 minutes"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -209,7 +209,7 @@ groups:
                 - evaluator: { type: gt, params: [2] }
 
       - uid: docker-health
-        title: 컨테이너 상태 검사 실패
+        title: Container unhealthy
         condition: C
         for: 2m
         noDataState: OK
@@ -217,7 +217,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $labels.name }} · 2분 동안 unhealthy"
+          summary: "{{ $labels.name }} has been unhealthy for 2 minutes"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -240,7 +240,7 @@ groups:
                 - evaluator: { type: gt, params: [0] }
 
       - uid: docker-stopped
-        title: 상주 컨테이너 정지
+        title: Container stopped
         condition: C
         for: 2m
         noDataState: OK
@@ -248,7 +248,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $labels.name }} · 2분 동안 실행되지 않음"
+          summary: "{{ $labels.name }} has been stopped or paused for 2 minutes"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -271,7 +271,7 @@ groups:
                 - evaluator: { type: gt, params: [0] }
 
       - uid: docker-oom
-        title: 컨테이너 메모리 부족 종료
+        title: Container out of memory
         condition: C
         for: 0s
         noDataState: OK
@@ -279,7 +279,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $labels.name }} · OOM 종료 감지"
+          summary: "{{ $labels.name }} was killed due to memory pressure"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -302,7 +302,7 @@ groups:
                 - evaluator: { type: gt, params: [0] }
 
       - uid: docker-state-stale
-        title: Docker 상태 수집 중단
+        title: Docker metrics stale
         condition: C
         for: 1m
         noDataState: Alerting
@@ -310,7 +310,7 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Docker 상태가 90초 이상 갱신되지 않음"
+          summary: "Docker metrics have not refreshed for over 90 seconds"
         data:
           - refId: A
             datasourceUid: prometheus

@@ -11,7 +11,7 @@
     "loki"
   ],
   "time": {
-    "from": "now-1h",
+    "from": "now-30m",
     "to": "now"
   },
   "templating": {
@@ -19,7 +19,7 @@
       {
         "type": "query",
         "name": "project",
-        "label": "프로젝트",
+        "label": "Project",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
@@ -39,7 +39,7 @@
       {
         "type": "query",
         "name": "container",
-        "label": "컨테이너",
+        "label": "Container",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
@@ -61,7 +61,7 @@
   "links": [
     {
       "type": "link",
-      "title": "전체 로그",
+      "title": "Logs",
       "url": "/d/vps-container-logs/container-logs",
       "icon": "external link",
       "keepTime": true,
@@ -73,7 +73,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "실행 중",
+      "title": "Running",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -131,12 +131,12 @@
         },
         "overrides": []
       },
-      "description": "상태가 running인 컨테이너만 집계합니다."
+      "description": "Containers currently running."
     },
     {
       "id": 2,
       "type": "stat",
-      "title": "검사 통과",
+      "title": "Healthy",
       "gridPos": {
         "x": 4,
         "y": 0,
@@ -194,12 +194,12 @@
         },
         "overrides": []
       },
-      "description": "실행 중인 컨테이너 중 Docker healthcheck가 healthy인 수입니다."
+      "description": "Running containers passing a Docker health check."
     },
     {
       "id": 3,
       "type": "stat",
-      "title": "검사 실패",
+      "title": "Unhealthy",
       "gridPos": {
         "x": 8,
         "y": 0,
@@ -261,16 +261,16 @@
         },
         "overrides": []
       },
-      "description": "검사를 설정하지 않은 컨테이너는 포함하지 않습니다."
+      "description": "Running containers failing a Docker health check. Containers without a check are excluded."
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "재시작 15분",
+      "title": "Restarts (15m)",
       "gridPos": {
         "x": 12,
         "y": 0,
-        "w": 4,
+        "w": 5,
         "h": 4
       },
       "datasource": {
@@ -327,17 +327,16 @@
           }
         },
         "overrides": []
-      },
-      "description": "현재 컨테이너의 최근 15분간 자동 재시작 합계입니다. 재배포로 교체된 이전 컨테이너는 제외합니다."
+      }
     },
     {
       "id": 5,
       "type": "stat",
-      "title": "CPU 사용률",
+      "title": "CPU",
       "gridPos": {
-        "x": 16,
+        "x": 17,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -391,12 +390,12 @@
         },
         "overrides": []
       },
-      "description": "선택한 컨테이너의 CPU 사용량을 호스트 전체 코어 수로 나눕니다."
+      "description": "Share of total host CPU used by the selected containers."
     },
     {
       "id": 6,
       "type": "stat",
-      "title": "메모리",
+      "title": "Memory",
       "gridPos": {
         "x": 20,
         "y": 0,
@@ -454,12 +453,12 @@
         },
         "overrides": []
       },
-      "description": "선택한 컨테이너의 working set 합계를 호스트 메모리로 나눕니다."
+      "description": "Share of host memory used by the selected containers."
     },
     {
       "id": 7,
       "type": "table",
-      "title": "컨테이너 상태",
+      "title": "Containers",
       "gridPos": {
         "x": 0,
         "y": 4,
@@ -569,7 +568,7 @@
         "sortBy": [
           {
             "desc": false,
-            "displayName": "컨테이너"
+            "displayName": "Container"
           }
         ]
       },
@@ -589,14 +588,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "컨테이너"
+              "options": "Container"
             },
             "properties": [
               {
                 "id": "links",
                 "value": [
                   {
-                    "title": "이 컨테이너의 로그",
+                    "title": "View logs",
                     "url": "/d/vps-container-logs/container-logs?var-container=${__value.raw}&from=${__from}&to=${__to}",
                     "targetBlank": false
                   }
@@ -604,14 +603,14 @@
               },
               {
                 "id": "custom.width",
-                "value": 227
+                "value": 213
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "상태"
+              "options": "Status"
             },
             "properties": [
               {
@@ -621,32 +620,32 @@
                     "type": "value",
                     "options": {
                       "0": {
-                        "text": "정지",
+                        "text": "Stopped",
                         "color": "red",
                         "index": 0
                       },
                       "1": {
-                        "text": "실행 중",
+                        "text": "Running",
                         "color": "green",
                         "index": 1
                       },
                       "2": {
-                        "text": "재시작 중",
+                        "text": "Restarting",
                         "color": "orange",
                         "index": 2
                       },
                       "3": {
-                        "text": "일시정지",
+                        "text": "Paused",
                         "color": "yellow",
                         "index": 3
                       },
                       "4": {
-                        "text": "생성됨",
+                        "text": "Created",
                         "color": "blue",
                         "index": 4
                       },
                       "5": {
-                        "text": "삭제 중",
+                        "text": "Removing",
                         "color": "yellow",
                         "index": 5
                       }
@@ -662,14 +661,14 @@
               },
               {
                 "id": "custom.width",
-                "value": 105
+                "value": 110
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Healthcheck"
+              "options": "Health"
             },
             "properties": [
               {
@@ -684,22 +683,22 @@
                         "index": 0
                       },
                       "-1": {
-                        "text": "미설정",
+                        "text": "Not set",
                         "color": "text",
                         "index": 1
                       },
                       "0": {
-                        "text": "실패",
+                        "text": "Unhealthy",
                         "color": "red",
                         "index": 2
                       },
                       "1": {
-                        "text": "정상",
+                        "text": "Healthy",
                         "color": "green",
                         "index": 3
                       },
                       "2": {
-                        "text": "시작 중",
+                        "text": "Starting",
                         "color": "orange",
                         "index": 4
                       }
@@ -715,14 +714,14 @@
               },
               {
                 "id": "custom.width",
-                "value": 111
+                "value": 108
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "가동 시간"
+              "options": "Uptime"
             },
             "properties": [
               {
@@ -735,14 +734,14 @@
               },
               {
                 "id": "custom.width",
-                "value": 108
+                "value": 96
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "재시작"
+              "options": "Restarts"
             },
             "properties": [
               {
@@ -751,7 +750,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 98
+                "value": 94
               }
             ]
           },
@@ -771,14 +770,14 @@
               },
               {
                 "id": "custom.width",
-                "value": 100
+                "value": 86
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "메모리"
+              "options": "Memory"
             },
             "properties": [
               {
@@ -791,14 +790,14 @@
               },
               {
                 "id": "custom.width",
-                "value": 107
+                "value": 103
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "마지막 검사"
+              "options": "Last check"
             },
             "properties": [
               {
@@ -822,7 +821,7 @@
               },
               {
                 "id": "custom.width",
-                "value": 155
+                "value": 145
               }
             ]
           }
@@ -848,24 +847,24 @@
           "id": "organize",
           "options": {
             "renameByName": {
-              "name": "컨테이너",
-              "Value #A": "상태",
-              "Value #B": "Healthcheck",
-              "Value #C": "가동 시간",
-              "Value #D": "재시작",
+              "name": "Container",
+              "Value #A": "Status",
+              "Value #B": "Health",
+              "Value #C": "Uptime",
+              "Value #D": "Restarts",
               "Value #E": "CPU",
-              "Value #F": "메모리",
-              "Value #G": "마지막 검사"
+              "Value #F": "Memory",
+              "Value #G": "Last check"
             }
           }
         }
       ],
-      "description": "컨테이너 이름을 누르면 해당 로그가 열립니다. 재시작은 현재 컨테이너의 누적 횟수입니다. CPU는 코어 한 개를 100%로 표시합니다. 마지막 검사는 Docker healthcheck 종료 시각이며 미설정은 —입니다."
+      "description": "Click a name for logs. Restarts are cumulative since container creation. CPU is relative to one core. Last check is the time the last Docker health check finished."
     },
     {
       "id": 8,
       "type": "timeseries",
-      "title": "자동 재시작 · 직전 15분",
+      "title": "Restarts over 15 minutes",
       "gridPos": {
         "x": 0,
         "y": 20,
@@ -923,12 +922,12 @@
         },
         "overrides": []
       },
-      "description": ""
+      "description": "Automatic restarts in each rolling 15-minute window."
     },
     {
       "id": 9,
       "type": "timeseries",
-      "title": "OOM · 직전 5분",
+      "title": "OOM events over 5 minutes",
       "gridPos": {
         "x": 12,
         "y": 20,
@@ -986,12 +985,12 @@
         },
         "overrides": []
       },
-      "description": "cAdvisor의 OOM 이벤트 증가량과 Docker의 OOM 종료 표시 중 큰 값입니다."
+      "description": "cAdvisor OOM events or a Docker OOM termination in the last five minutes."
     },
     {
       "id": 10,
       "type": "logs",
-      "title": "최근 오류와 비정상 종료",
+      "title": "Errors and crashes",
       "gridPos": {
         "x": 0,
         "y": 28,
@@ -1009,18 +1008,18 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{container=~\"${container:regex}\",compose_project=~\"${project:regex}\",container!=\"\"} |~ `(?i)(unhandled .error. event|uncaught|fatal|panic:|out of memory|level=(error|critical)|\"level\":\\s*\"(error|fatal|critical)\"|^error[: ])` | line_format `{{.container}}  {{ __line__ }}`",
+          "expr": "{container=~\".+\",compose_project=~\"$project\",container=~\"$container\"} | regexp `(?i)^(?P<crash>panic:|fatal( error)?:|error:|uncaught|failed running | *throw er;| *unhandled .error. event)` | label_format severity=`{{ if or .crash (eq .detected_level \"error\" \"fatal\" \"critical\" \"panic\") }}Error{{ else if or (eq .detected_level \"warn\") (eq .detected_level \"warning\") }}Warning{{ else if eq .detected_level \"info\" }}Info{{ else }}Other{{ end }}` | severity=\"Error\" | label_format routine=`{{ if or (eq .compose_service \"preview-receiver\") (and (eq .compose_project \"vps-observability\") (eq .severity \"Info\")) (and (eq .container \"vps-tempo\") (contains \"code = NotFound desc = no jobs found\" (__line__)) (or (contains \"caller=backendworker.go:\" (__line__)) (contains \"/tempopb.BackendScheduler/Next\" (__line__)))) (and (eq .container \"vps-grafana\") (contains \"context canceled\" (__line__))) (and (eq .container \"vps-loki\") (contains \"component=querier\" (__line__)) (contains \"code = Canceled desc = context canceled\" (__line__))) (and (eq .container \"vps-info-app-1\") (eq .severity \"Info\") (or (contains \"incoming request\" (__line__)) (contains \"request completed\" (__line__)))) (and (eq .container \"vps-nginx\") (eq .severity \"Info\") (or (contains \"blackbox\" (lower (__line__))) (contains \"uptimerobot\" (lower (__line__))))) }}yes{{ else }}no{{ end }}` | routine=\"no\" | json body=\"msg\", method=\"request_method\", path=\"request_uri\", host=\"http_host\", code=\"status\", duration=\"request_time\", tid=\"trace_id\", feed=\"feedId\", why=\"error\", request=\"req.url\", response=\"res.statusCode\" | drop __error__, __error_details__ | logfmt note=\"msg\", reason=\"err\" | drop __error__, __error_details__ | label_format trace_id=`{{if .tid}}{{.tid}}{{else}}{{.trace_id}}{{end}}` | line_format `{{ if eq \"Focused\" \"Raw\" }}{{ __line__ }}{{ else }}{{.container}}  │  {{ if and .method .path }}{{ .method }} {{ .host }}{{ .path }} · {{ .code }} · {{ .duration }}s{{ else if .body }}{{ if .feed }}{{ .feed }} · {{ end }}{{ .body }}{{ if .request }} · {{ .request }}{{ end }}{{ if .response }} · {{ .response }}{{ end }}{{ if .why }} · {{ .why }}{{ end }}{{ else if .note }}{{ .note }}{{ if .reason }} · {{ .reason }}{{ end }}{{ else }}{{ __line__ }}{{ end }}{{ end }}` | keep container, detected_level, trace_id | drop trace_id=\"\"",
           "legendFormat": "",
           "editorMode": "code",
           "queryType": "range",
-          "maxLines": 300
+          "maxLines": 80
         }
       ],
       "options": {
         "showTime": true,
         "showLabels": false,
         "showCommonLabels": false,
-        "wrapLogMessage": true,
+        "wrapLogMessage": false,
         "sortOrder": "Descending",
         "dedupStrategy": "none",
         "enableLogDetails": true,
@@ -1031,12 +1030,12 @@
         "defaults": {},
         "overrides": []
       },
-      "description": "JSON 오류와 프로세스 종료 메시지를 함께 찾습니다. 전체 로그는 컨테이너 이름을 눌러 확인하세요."
+      "description": "Includes fatal runtime messages. Open Logs and select Raw to inspect unfiltered entries."
     },
     {
       "id": 11,
       "type": "timeseries",
-      "title": "CPU · 코어 1개 기준",
+      "title": "CPU by container",
       "gridPos": {
         "x": 0,
         "y": 37,
@@ -1094,12 +1093,12 @@
         },
         "overrides": []
       },
-      "description": ""
+      "description": "One fully used core is 100%."
     },
     {
       "id": 12,
       "type": "timeseries",
-      "title": "메모리 · Working set",
+      "title": "Memory working set",
       "gridPos": {
         "x": 12,
         "y": 37,
@@ -1157,12 +1156,12 @@
         },
         "overrides": []
       },
-      "description": ""
+      "description": "Memory in use, excluding inactive file cache."
     },
     {
       "id": 13,
       "type": "timeseries",
-      "title": "네트워크 수신",
+      "title": "Network received",
       "gridPos": {
         "x": 0,
         "y": 46,
@@ -1220,12 +1219,12 @@
         },
         "overrides": []
       },
-      "description": "Docker 내부 통신을 포함한 초당 수신량입니다."
+      "description": "Bytes received per second, including internal traffic."
     },
     {
       "id": 14,
       "type": "timeseries",
-      "title": "네트워크 송신",
+      "title": "Network sent",
       "gridPos": {
         "x": 12,
         "y": 46,
@@ -1283,7 +1282,7 @@
         },
         "overrides": []
       },
-      "description": "Docker 내부 통신을 포함한 초당 송신량입니다."
+      "description": "Bytes sent per second, including internal traffic."
     }
   ]
 }
