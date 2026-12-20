@@ -1,0 +1,8 @@
+{
+  "topics": [
+    {"name":"vps-deploy","displayName":"배포","description":"vps-infra 빌드 및 배포 결과","publisher":"infra-ci"},
+    {"name":"vps-alerts","displayName":"인프라","description":"Grafana 장애 발생 및 복구 알림","publisher":"grafana"},
+    {"name":"vps-info-ci","displayName":"Info PR","description":"vps-info PR 검사 결과","publisher":"info-ci"},
+    {"name":"vps-info-deploy","displayName":"Info 배포","description":"vps-info 빌드 및 배포 결과","publisher":"info-ci"}
+  ]
+}

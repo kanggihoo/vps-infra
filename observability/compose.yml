@@ -216,9 +216,7 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
-      # 알림 contact point(provisioning/alerting)가 $GRAFANA_ALERT_WEBHOOK_URL로 읽는다.
-      # VPS는 Mattermost incoming webhook, 로컬은 아무 데도 닿지 않는 주소다.
-      GRAFANA_ALERT_WEBHOOK_URL: ${GRAFANA_ALERT_WEBHOOK_URL:-http://127.0.0.1:9/}
+      NTFY_GRAFANA_TOKEN: ${NTFY_GRAFANA_TOKEN:-}
     volumes:
       # 계정, 세션, 알림 상태 등 Grafana DB(SQLite). 대시보드 원본은 여기가 아니라 레포 파일이다.
       - grafana-data:/var/lib/grafana

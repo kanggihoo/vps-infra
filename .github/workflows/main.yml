@@ -34,7 +34,7 @@ jobs:
     secrets:
       VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
 
-  # 배포 결과를 Mattermost로 알린다(ADR 0012). 취소된 실행은 알리지 않는다.
+  # 배포 결과를 ntfy로 알린다(ADR 0023). 취소된 실행은 알리지 않는다.
   notify:
     needs: [ci, publish, deploy]
     if: always() && !contains(needs.*.result, 'cancelled')
@@ -45,10 +45,11 @@ jobs:
         with:
           persist-credentials: false
       # 커밋 메시지 같은 사용자 입력은 env로만 넘긴다. run에 ${{ }}로 넣으면 셸 코드로 해석될 수 있다.
-      - name: Send to Mattermost
+      - name: Send to ntfy
         env:
-          HOOK: ${{ secrets.MATTERMOST_WEBHOOK_URL }}
-          CI: ${{ needs.ci.result }}
+          NTFY_URL: ${{ vars.NTFY_URL }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          CI_RESULT: ${{ needs.ci.result }}
           PUBLISH: ${{ needs.publish.result }}
           DEPLOY: ${{ needs.deploy.result }}
           TARGET: auto
@@ -56,4 +57,4 @@ jobs:
           ACTOR: ${{ github.actor }}
           COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: ./scripts/notify-mattermost.sh
+        run: ./scripts/notify-ntfy.sh

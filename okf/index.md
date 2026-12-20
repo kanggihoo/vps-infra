@@ -22,6 +22,7 @@ Hostinger VPS 인프라 프로젝트의 핵심 지식을 담는 OKF 번들.
 * [A302 인프라 도입 후보 검토](/architecture/a302-adoption-candidates.md) - 종료된 A302의 운영 결과를 반영한 미확정 후보 26개와 우선순위(인증서·컨테이너 알림, 보안 헤더, 디스크, R2 백업, 재구축 표, 검증 후 배포·롤백 등 CI/CD).
 
 * [PR 생성 webhook이 유실되어 PR이 Jenkins에 나타나지 않는다](troubleshooting/webhook-pr-event-lost.md) - 연결 단계 실패로 PR #3만 누락된 사례의 조사 과정과 진단 순서.
+* [ntfy](services/ntfy.md) - 배포 결과와 Grafana 경보를 발행하고 Mac에서 구독한다.
 * [관측 스택](services/observability.md) - Grafana·Prometheus·Loki·Tempo·Alloy로 메트릭·로그·트레이스를 모은다.
 * [ERD 서빙 (Liam ERD)](services/erd.md) - 프로젝트 DB 스키마의 ER 다이어그램을 erd 서브도메인에서 정적 파일로 제공한다.
 * [과거 GitHub Actions SSH 배포](services/github-actions-deploy.md) - 폐기된 SSH 배포 경로 기록. 현재 배포는 services/deploy.md에 있다.

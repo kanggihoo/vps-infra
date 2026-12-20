@@ -23,8 +23,8 @@ vps-info 쪽 상세는 [vps-info](/services/vps-info.md)에 있다. 이 문서�
 
 ```txt
 PR          → pr.yml (Infra PR)          → ci.yml → gate
-main push   → main.yml (Infra deploy)    → ci.yml → gate → publish.yml (GHCR Portal SHA 태그 게시, digest 출력) → cd.yml → Mattermost
-main 수동 실행 → redeploy.yml (Infra redeploy) → cd.yml (입력 digest 또는 기존 적용 기록) → Mattermost
+main push   → main.yml (Infra deploy)    → ci.yml → gate → publish.yml (GHCR Portal SHA 태그 게시, digest 출력) → cd.yml → ntfy
+main 수동 실행 → redeploy.yml (Infra redeploy) → cd.yml (입력 digest 또는 기존 적용 기록) → ntfy
 ```
 
 workflow는 trigger마다 파일 하나로 나뉜다. 각 파일은 분기 없이 위에서 아래로 실행된다. `ci.yml`, `publish.yml`, `cd.yml`은 이 세 파일이 호출하는 reusable workflow다.
@@ -33,7 +33,7 @@ workflow는 trigger마다 파일 하나로 나뉜다. 각 파일은 분기 없�
 - `redeploy.yml`은 CI를 실행하지 않는다. 이미 main에서 검증된 SHA를 다시 적용하기 때문이다. 수동 실행은 아무 branch에서나 할 수 있으므로 `cd.yml`의 `github.ref == 'refs/heads/main'` guard가 main 외 branch의 배포를 막는다.
 - `main.yml`과 `redeploy.yml`은 concurrency group `infra-deploy`를 공유하고 진행 중인 실행을 취소하지 않는다. 배포 중에 실행이 두 개 이상 쌓이면 GitHub는 가장 최근 대기 실행만 남긴다. `auto`가 마지막 성공 SHA부터 누적 diff로 대상을 계산하므로 건너뛴 배포의 변경도 다음 배포에 포함된다.
 - `pr.yml`은 PR 번호별 group에서 이전 실행을 취소한다.
-- Mattermost 알림은 두 배포 workflow가 `scripts/notify-mattermost.sh`를 호출한다. 커밋 메시지 같은 사용자 입력은 env로만 넘긴다.
+- 두 배포 workflow가 `scripts/notify-ntfy.sh`로 [ntfy](ntfy.md)의 `vps-deploy`에 발행한다. Repository variable `NTFY_URL`과 secret `NTFY_TOKEN`이 필요하다. 커밋 메시지 같은 사용자 입력은 env로만 넘긴다.
 
 - CI에서 Gitleaks 8.30.1로 도입된 커밋을 검사한다. base를 확인할 수 없으면 도달 가능한 이력을 검사한다. 로컬의 Lefthook은 같은 버전으로 staged 변경을 검사한다. 두 경로 모두 검출값을 가린다.
 - 게시 job에 `packages: write`를 준다. `ghcr.io/kanggihoo/vps-infra-portal:<full-sha>`로 게시하고 Actions 요약에 commit SHA와 digest를 함께 기록한다.

@@ -33,6 +33,7 @@ include한다. 모든 요청이 `auth_request /tinyauth`로 `tinyauth:3000/api/a
 | `erd.kkh-hub.tech` | [ERD 서빙](/services/erd.md) (정적 파일, Tinyauth SSO) | `nginx/templates/erd.conf.template` |
 | `notes.kkh-hub.tech` | Quartz 정적 사이트 (Tinyauth SSO) | `nginx/templates/notes.conf.template` |
 | `info.kkh-hub.tech` | [vps-info](/services/vps-info.md) (Tinyauth SSO) | `nginx/templates/vps-info.conf.template` |
+| `ntfy.kkh-hub.tech` | [알림 센터와 ntfy](ntfy.md) (웹은 Tinyauth, 원본 API는 토픽별 ACL) | `nginx/templates/ntfy.conf.template` |
 | `grafana.kkh-hub.tech` | [관측 스택](/services/observability.md) (Tinyauth SSO, `Remote-User` Auth Proxy) | `nginx/templates/grafana.conf.template` |
 
 Traefik dashboard(`traefik.kkh-hub.tech`)와 SSAFY webhook 라우팅

@@ -42,7 +42,14 @@ expect() {
 live=(TLS_MODE=live "TINYAUTH_OAUTH_WHITELIST=owner@example.com")
 
 expect "live 정상 설정은 가드를 통과한다" 97 - \
-  "${live[@]}" "TINYAUTH_AUTH_USERS=$real_users"
+  "${live[@]}" "TINYAUTH_AUTH_USERS=$real_users" NTFY_AUTH_USERS=users \
+  NTFY_INFRA_TOKEN=one NTFY_INFO_TOKEN=four NTFY_GRAFANA_TOKEN=two NTFY_MAC_TOKEN=three
+expect "live에서 vps-info 발행 토큰 누락을 막는다" 2 "ntfy 계정" \
+  "${live[@]}" "TINYAUTH_AUTH_USERS=$real_users" NTFY_AUTH_USERS=users \
+  NTFY_INFRA_TOKEN=one NTFY_INFO_TOKEN= NTFY_GRAFANA_TOKEN=two NTFY_MAC_TOKEN=three
+expect "live에서 ntfy 구독 토큰 누락을 막는다" 2 "ntfy 계정" \
+  "${live[@]}" "TINYAUTH_AUTH_USERS=$real_users" NTFY_AUTH_USERS=users \
+  NTFY_INFRA_TOKEN=one NTFY_INFO_TOKEN=four NTFY_GRAFANA_TOKEN=two NTFY_MAC_TOKEN=
 expect "live에서 빈 TINYAUTH_AUTH_USERS를 막는다" 2 "TINYAUTH_AUTH_USERS가 필요하다" \
   "${live[@]}" "TINYAUTH_AUTH_USERS="
 expect "live에서 test 계정을 막는다" 2 "로컬 테스트 계정(test)" \

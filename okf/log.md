@@ -1,5 +1,10 @@
 # 변경 기록
 
+## 2026-12-20
+* [vps-info](/services/vps-info.md) PR 검사와 배포용 ntfy 토픽을 분리하고 전용 발행 계정을 추가했다.
+* [알림 센터](/services/ntfy.md)에 읽기 전용 Go API와 React 수신함을 추가했다. Swift 앱과 ACL이 같은 토픽 목록을 사용한다.
+* [ntfy](/services/ntfy.md)로 vps-infra 배포 알림과 Grafana 경보를 전환하는 설정과 로컬 검증 절차를 추가했다. 운영 DNS 등록과 배포는 별도다.
+
 ## 2026-12-16
 * **변경**: 자체 서비스의 공통 로그 규격을 `docs/conventions/logging.md`에 기록하고 [Grafana 대시보드](/services/observability.md)에서 JSON의 `level`을 우선 적용했다.
 * **변경**: [관측 스택](/services/observability.md)의 Docker·로그 화면과 알림을 영문으로 통일했다. 로그는 기본 화면과 원문 보기를 구분하고 Loki가 분류한 레벨과 비정상 종료 문구를 사용한다.

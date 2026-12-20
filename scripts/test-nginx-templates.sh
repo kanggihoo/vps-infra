@@ -64,4 +64,4 @@ validate() {
 # 두 모드를 모두 검증한다. 한쪽만 보면 다른 쪽 오타를 놓친다.
 validate vps.localhost 80 none acme-challenge.invalid
 validate kkh-hub.tech "443 ssl" live \
-  "kkh-hub.tech health.kkh-hub.tech portal.kkh-hub.tech notes.kkh-hub.tech auth.kkh-hub.tech"
+  "kkh-hub.tech health.kkh-hub.tech portal.kkh-hub.tech notes.kkh-hub.tech auth.kkh-hub.tech ntfy.kkh-hub.tech"
