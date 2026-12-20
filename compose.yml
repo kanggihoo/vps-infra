@@ -50,6 +50,7 @@ services:
           - portal.${BASE_DOMAIN:-vps.localhost}
           - grafana.${BASE_DOMAIN:-vps.localhost}
           - auth.${BASE_DOMAIN:-vps.localhost}
+          - ntfy.${BASE_DOMAIN:-vps.localhost}
     depends_on:
       - whoami
       - portal
@@ -86,6 +87,53 @@ services:
       - tinyauth-data:/data
     networks:
       - proxy
+
+  notification:
+    build: ./notification
+    restart: unless-stopped
+    environment:
+      NTFY_READ_TOKEN: ${NTFY_MAC_TOKEN:-}
+    networks:
+      - proxy
+    depends_on:
+      ntfy:
+        condition: service_healthy
+
+  ntfy:
+    env_file: ./notification/config/ntfy.env
+    image: binwiederhier/ntfy:v2.38.4
+    restart: unless-stopped
+    # ntfy는 빈 목록 환경변수를 잘못된 계정 한 건으로 읽는다.
+    # 초기 .env.example에서는 계정 없이 deny-all로 시작한다.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ -z "$$NTFY_AUTH_USERS" ]; then
+          unset NTFY_AUTH_USERS NTFY_AUTH_ACCESS NTFY_AUTH_TOKENS
+        fi
+        exec ntfy serve
+    environment:
+      NTFY_BASE_URL: ${HEALTHCHECK_SCHEME:-http}://ntfy.${BASE_DOMAIN:-vps.localhost}
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+      NTFY_CACHE_DURATION: 168h
+      NTFY_AUTH_FILE: /var/cache/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      # 배포 전 tools 빌드와 .env.example은 자격 증명이 없어도 파싱돼야 한다.
+      NTFY_AUTH_USERS: ${NTFY_AUTH_USERS:-}
+      NTFY_WEB_ROOT: disable
+      NTFY_AUTH_TOKENS: "infra-ci:${NTFY_INFRA_TOKEN:-},info-ci:${NTFY_INFO_TOKEN:-},grafana:${NTFY_GRAFANA_TOKEN:-},mac:${NTFY_MAC_TOKEN:-}"
+    networks:
+      - proxy
+    volumes:
+      - ntfy-data:/var/cache/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/v1/health | grep -q '\"healthy\":true'"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      start_interval: 2s
+      retries: 3
 
   certbot:
     # 태그를 생략하면 latest이므로 명시적으로 고정한다.
@@ -193,6 +241,8 @@ networks:
     name: vps_data
 
 volumes:
+  ntfy-data:
+    name: vps_ntfy_data
   postgres-data:
     name: vps_postgres_data
   redis-data:

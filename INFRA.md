@@ -28,6 +28,7 @@
 | `notes.kkh-hub.tech` | nginx 정적 파일 | `/var/www/notes` | Tinyauth SSO |
 | `erd.kkh-hub.tech` | nginx 정적 파일 | `/var/www/erd` | Tinyauth SSO |
 | `info.kkh-hub.tech` | vps-info | `http://vps-info-app:8000` | Tinyauth SSO |
+| `ntfy.kkh-hub.tech` | 알림 센터 · ntfy | `notification:8080` · `ntfy:80` | 웹은 Tinyauth, Mac과 발행자는 Bearer Token |
 | `grafana.kkh-hub.tech` | Grafana | `http://grafana:3000` | Tinyauth SSO (Auth Proxy) |
 | `kkh-hub.tech` | nginx | HTTP에서 HTTPS로 redirect | 없음 |
 
@@ -159,7 +160,7 @@ main push
        -> scripts/deploy.sh <target>
        -> HEALTHCHECK_CONNECT_HOST=127.0.0.1 scripts/healthcheck.sh
        -> .deploy-state/last-successful-sha 기록
-  -> notify job: Mattermost (secret MATTERMOST_WEBHOOK_URL)
+  -> notify job: ntfy vps-deploy (variable NTFY_URL, secret NTFY_TOKEN)
 ```
 
 portal과 tools 이미지는 VPS Docker daemon에서 직접 빌드한다. vps-infra는 GHCR를 사용하지 않는다.

@@ -1,0 +1,71 @@
+map $http_upgrade $ntfy_connection {
+    default upgrade;
+    ''      '';
+}
+
+server {
+    listen ${NGINX_LISTEN};
+    server_name ntfy.${BASE_DOMAIN};
+    include /etc/nginx/tls/${TLS_MODE}.conf;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    access_log off;
+    otel_trace off;
+
+    set $ntfy_upstream "ntfy:80";
+    set $dashboard_upstream "notification:8080";
+    include /etc/nginx/conf.d/snippets/tinyauth.conf;
+    auth_request_set $dashboard_user $upstream_http_remote_user;
+
+    # 브라우저 경로는 Tinyauth 인증 후에만 Go에 넘긴다.
+    location = / {
+        error_page 418 = @ntfy;
+        error_page 401 = @dashboard_login;
+        if ($request_method ~ ^(POST|PUT)$) { return 418; }
+        include /etc/nginx/conf.d/snippets/notification.conf;
+    }
+    location /assets/ {
+        include /etc/nginx/conf.d/snippets/notification.conf;
+    }
+    location /api/ {
+        error_page 419 = @token_api;
+        # 로그인 세션 만료 시 HTML로 리다이렉트하지 않는다.
+        error_page 401 = @expired;
+        if ($http_authorization != "") { return 419; }
+        include /etc/nginx/conf.d/snippets/notification.conf;
+    }
+    location @dashboard_login {
+        return 302 $scheme://auth.${BASE_DOMAIN}$is_request_port$request_port/login?redirect_uri=$scheme://$http_host/;
+    }
+    location @expired {
+        auth_request off;
+        return 401;
+    }
+
+    # Swift의 토큰 검증은 Go가 맡는다. 브라우저 인증 헤더를 신뢰하지 않는다.
+    location @token_api {
+        auth_request off;
+        proxy_set_header Remote-User "";
+        proxy_set_header Cookie "";
+        proxy_pass http://$dashboard_upstream;
+    }
+
+    # 일반 ntfy API 및 JSON 발행(POST /)은 기존 ACL을 사용한다.
+    location / {
+        auth_request off;
+        error_page 418 = @ntfy;
+        return 418;
+    }
+    location @ntfy {
+        auth_request off;
+        proxy_pass http://$ntfy_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Cookie "";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $ntfy_connection;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}

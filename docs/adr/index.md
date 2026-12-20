@@ -13,7 +13,7 @@
 * [Jenkins 설정을 코드로 관리](0009-jenkins-config-as-code.md) - JCasC와 job-dsl로 시스템 설정과 Job을 레포에서 관리한다. ADR 0021로 폐기되었다.
 * [SOPS 기반 secret 관리](0010-sops-secrets.md) - secret을 암호화해 레포에 커밋하고 복호화 key만 각 환경에 둔다.
 * [인증서 갱신을 컨테이너 안에서 끝낸다](0011-certbot-container-renewal.md) - 상주 certbot이 갱신하고 nginx가 하루 한 번 스스로 reload한다.
-* [빌드 결과를 Shared Library로 Mattermost에 알린다](0012-mattermost-build-notification.md) - implicit 라이브러리의 `notifyMattermost()`가 모든 job의 성공·실패를 한 채널에 보낸다. 지금은 각 레포 workflow의 `notify` job이 알리고 라이브러리는 지웠다.
+* [빌드 결과를 Shared Library로 Mattermost에 알린다](0012-mattermost-build-notification.md) - implicit 라이브러리의 `notifyMattermost()`가 모든 job의 성공·실패를 한 채널에 보낸다. Jenkins 제거 후 각 레포가 발행을 맡는다. vps-infra 알림은 ADR 0023으로 대체한다.
 * [DB 스키마 ERD를 Liam으로 빌드해 nginx에서 정적으로 서빙한다](0013-liam-erd-static-hosting.md) - 프로젝트 Jenkins job이 ERD를 빌드해 erd-site 볼륨에 넣고 nginx가 Basic Auth 뒤에서 서빙한다.
 * [vps-info는 multibranch job으로 PR을 검증하고 main에서만 배포한다](0014-multibranch-pr-ci.md) - PR마다 Test를 돌려 필수 check로 보고하고, 배포 stage는 main 빌드에서만 실행한다. ADR 0018·0019로 대체되었다.
 * [vps-info multibranch가 15분마다 스캔해 유실된 webhook을 보완한다](0015-multibranch-periodic-scan.md) - webhook은 자동 재시도가 없어, 놓친 PR을 주기 스캔으로 잡는다. ADR 0019로 job과 함께 폐기되었다.
@@ -24,3 +24,4 @@
 * [vps-infra 배포를 GitHub Actions + SSH forced command로 옮긴다](0020-infra-cd-on-github-actions.md) - validate 뒤 forced command로 VPS의 ci-deploy.sh에 SHA와 대상만 넘긴다. Jenkinsfile의 순서를 그 스크립트가 실행한다.
 * [Jenkins를 VPS에서 걷어낸다](0021-remove-jenkins.md) - 배포가 모두 Actions로 옮겨 Jenkins가 할 일이 없다. `jenkins/`, nginx 라우팅, 관측 스택의 Jenkins 수집을 지우고 컨테이너를 멈춘다.
 * [보호 서브도메인을 Basic Auth 대신 Tinyauth SSO로 지킨다](0022-tinyauth-sso.md) - erd·notes·info·grafana를 nginx auth_request + Tinyauth 24시간 쿠키 세션으로 묶고, Grafana는 Auth Proxy로 바꾼다.
+* [vps-infra 알림을 자체 호스팅한 ntfy로 옮긴다](0023-ntfy.md) - Actions와 Grafana가 토픽별로 발행하고 Mac이 스트림 하나를 구독한다.

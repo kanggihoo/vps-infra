@@ -1,7 +1,7 @@
 ---
 type: Service
 title: 관측 스택 (Grafana·Prometheus·Loki·Tempo·Alloy)
-description: VPS의 메트릭·로그·트레이스를 Alloy 하나로 모아 Grafana에서 조회하고 Mattermost로 알린다.
+description: VPS의 메트릭·로그·트레이스를 Alloy 하나로 모아 Grafana에서 조회하고 ntfy로 알린다.
 tags: [observability, grafana, prometheus, loki, tempo, alloy, monitoring]
 timestamp: 2026-12-16T12:39:00+09:00
 ---
@@ -19,7 +19,7 @@ nginx(otel 모듈) ─ span ─┐
 호스트·컨테이너·probe ─ 내장 exporter ─┘    ├▶ Loki (로그, 7일)
                                            └▶ Tempo (트레이스, 72시간)
                                                  ▲
-                                        Grafana ─┘ ─▶ Mattermost 알림
+                                        Grafana ─┘ ─▶ ntfy 알림
 ```
 
 # 구성 파일
@@ -34,7 +34,7 @@ nginx(otel 모듈) ─ span ─┐
 | `observability/grafana/provisioning/` | 데이터소스(UID 고정), 대시보드 provider, 알림 | 재배포 |
 | `observability/grafana/dashboards/<폴더>/*.json` | 대시보드. 하위 폴더 이름이 Grafana 폴더 | git pull 후 30초 안에 자동 반영 |
 
-admin 계정(`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`)과 알림 webhook(`GRAFANA_ALERT_WEBHOOK_URL`)은
+admin 계정(`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`)과 [ntfy](ntfy.md) 발행 토큰(`NTFY_GRAFANA_TOKEN`)은
 `secrets/env.<환경>.sops.env`에 있다. 사람은 이 계정으로 로그인하지 않는다. Grafana는 Auth Proxy로 동작하고
 (`GF_AUTH_PROXY_ENABLED`), nginx가 Tinyauth 로그인 결과를 `Remote-User`로 넘긴다. 처음 보는 사용자는 Admin으로
 자동 가입되며, 로그인 폼과 Basic Auth API는 꺼져 있다([ADR 0022](../../docs/adr/0022-tinyauth-sso.md)).

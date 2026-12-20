@@ -1,0 +1,6 @@
+proxy_set_header Remote-User $dashboard_user;
+proxy_set_header Cookie "";
+proxy_set_header Authorization "";
+proxy_buffering off;
+proxy_read_timeout 1h;
+proxy_pass http://$dashboard_upstream;

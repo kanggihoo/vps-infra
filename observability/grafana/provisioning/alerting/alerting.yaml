@@ -2,7 +2,7 @@
 # Grafana 알림 설정 (ADR 0016)
 #
 # 알림은 세 부분으로 이뤄진다. 셋 다 이 파일이 원본이다.
-#   contactPoints  어디로 보내나 (Mattermost)
+#   contactPoints  어디로 보내나 (ntfy)
 #   policies       어떻게 묶고 얼마나 자주 보내나
 #   groups         무엇을 감시하나 (알림 규칙)
 #
@@ -21,17 +21,16 @@ apiVersion: 1
 # ------------------------------------------------------------
 contactPoints:
   - orgId: 1
-    name: mattermost
+    name: ntfy
     receivers:
+      # 기존 인스턴스의 contact point를 같은 UID로 갱신해 예전 URL을 남기지 않는다.
       - uid: mattermost
-        # Grafana에는 Mattermost 전용 연동이 없다. slack 타입에 Mattermost incoming webhook URL만
-        # 주면(token 없이) Slack incoming webhook 형식으로 보내고, Mattermost가 이를 받아 표시한다.
-        type: slack
+        type: webhook
         settings:
-          # compose가 루트 .env의 GRAFANA_ALERT_WEBHOOK_URL을 넣어 준다(SOPS, 배포 알림과 같은 채널).
-          url: $GRAFANA_ALERT_WEBHOOK_URL
-          # Mattermost에 표시될 보낸 사람 이름.
-          username: grafana
+          url: http://ntfy/vps-alerts?template=grafana
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: $NTFY_GRAFANA_TOKEN
 
 # ------------------------------------------------------------
 # 보내는 방식
@@ -39,7 +38,7 @@ contactPoints:
 policies:
   - orgId: 1
     # 모든 알림을 위 contact point로 보낸다.
-    receiver: mattermost
+    receiver: ntfy
     # 같은 폴더·같은 규칙의 알림은 메시지 하나로 묶는다(예: probe 실패 3건 → 메시지 1개).
     group_by: [grafana_folder, alertname]
     # 처음 발생하면 30초 기다렸다가 보낸다. 그 사이 같은 묶음에 들어온 알림을 함께 보낸다.

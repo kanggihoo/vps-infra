@@ -114,6 +114,9 @@ login_redirect "notes 정적 자산(css)" "notes.${base_domain}" /probe.css
 login_redirect "notes /404.html" "notes.${base_domain}" /404.html
 login_redirect "notes 없는 경로(404 페이지)" "notes.${base_domain}" /no-such-note
 login_redirect "info 루트" "info.${base_domain}" /
+login_redirect "알림 대시보드" "ntfy.${base_domain}" /
+check "알림 내역은 인증 필수" "ntfy.${base_domain}" /api/notifications 401 -H 'Remote-User: spoof'
+check "토픽 목록은 잘못된 토큰을 거부" "ntfy.${base_domain}" /api/topics 401 -H 'Authorization: Bearer invalid'
 login_redirect "grafana 루트" "grafana.${base_domain}" /
 login_redirect "grafana /api/health" "grafana.${base_domain}" /api/health
 login_redirect "grafana /api/live/ WebSocket" "grafana.${base_domain}" /api/live/ws "${ws[@]}"
@@ -164,6 +167,7 @@ fi
 
 authed_checks() {
   local tag="$1"
+  check "[$tag] 알림 대시보드" "ntfy.${base_domain}" / 200 -b "$jar"
   body_contains "[$tag] erd /probe/ 가 index.html 서빙" "erd.${base_domain}" /probe/ "erd body" -b "$jar"
   body_contains "[$tag] erd /probe/schema.json 서빙" "erd.${base_domain}" /probe/schema.json "tables" -b "$jar"
   check "[$tag] erd /probe 는 /probe/ 로 redirect" "erd.${base_domain}" /probe 301 -b "$jar"

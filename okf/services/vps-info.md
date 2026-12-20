@@ -3,7 +3,7 @@ type: Service
 title: vps-info (Signal Archive)
 description: 자기 레포에서 compose와 GitHub Actions CI/CD를 소유하고 공용 PostgreSQL과 nginx를 쓰는 첫 외부 프로젝트.
 tags: [project, github-actions, ghcr, sops, postgres, nginx]
-timestamp: 2026-11-27T00:00:00+09:00
+timestamp: 2026-12-20T00:00:00+09:00
 ---
 
 # 개요
@@ -16,14 +16,14 @@ timestamp: 2026-11-27T00:00:00+09:00
 | 위치 | 소유 |
 |------|------|
 | vps-info 레포 | `Dockerfile`, `compose.yml`(프로젝트 이름 `vps-info`), `.github/workflows/ci.yml`, `scripts/deploy.sh`, `scripts/erd.sh`, `secrets/env.prod.sops.env` |
-| GitHub 설정 | main branch protection의 필수 check `check:task`, 레포 secret `VPS_DEPLOY_KEY`·`MATTERMOST_WEBHOOK_URL`, GHCR 패키지 `ghcr.io/kanggihoo/vps-info`(public) |
+| GitHub 설정 | main branch protection의 필수 check `check:task`, 레포 secret `VPS_DEPLOY_KEY`·`NTFY_TOKEN`, variable `NTFY_URL`, GHCR 패키지 `ghcr.io/kanggihoo/vps-info`(public) |
 | vps-infra 레포 | `nginx/templates/vps-info.conf.template`, `CHALLENGE_DOMAINS` |
 | VPS 1회 작업 | 공용 postgres의 `vps_info` 사용자·DB (superuser를 공유하지 않는다), `~/app/vps-info` clone, `authorized_keys`의 `vps-info-deploy` forced command 줄 |
 
 # 배포 흐름
 
 ```txt
-PR -> GitHub Actions CI (check:task) -> 병합 필수 check, Mattermost CI 알림 (ADR 0018)
+PR -> GitHub Actions CI (check:task) -> 병합 필수 check, ntfy vps-info-ci (같은 레포 PR)
 vps-info main push -> GitHub Actions (ADR 0019)
 -> check:task -> image: ghcr.io/kanggihoo/vps-info:<sha>-<서비스> push
 -> deploy: ssh kkh@VPS "<sha>" -> forced command ~/app/vps-info/scripts/deploy.sh
@@ -31,9 +31,10 @@ vps-info main push -> GitHub Actions (ADR 0019)
    -> sops 이미지 + ~/.config/sops/age/keys.txt로 .env 복호화(+ IMAGE_TAG)
    -> docker compose pull -> up -d --no-build --wait (migrate 성공 후 app, collector, llm)
    -> 마이그레이션이 바뀌었으면 scripts/erd.sh
--> notify: Mattermost CD 알림
+-> notify: ntfy vps-info-deploy (재시도가 있으면 최종 결과만)
 ```
 
+- [ntfy](ntfy.md)의 전용 계정 `info-ci`는 두 토픽에만 발행한다. 이 레포의 Actions에 vps-infra 운영 SOPS의 `NTFY_INFO_TOKEN`을 `NTFY_TOKEN`으로 등록한다.
 - nginx는 서비스 이름 `app` 대신 `vps_proxy` alias `vps-info-app`으로 찾는다. 공유 네트워크에서
   서비스 이름이 겹치면 Docker DNS가 요청을 나눠 보낸다.
 - DB 접속 호스트는 `vps-postgres`(container_name)다. 같은 이유로 서비스 이름 `postgres`를 쓰지 않는다.

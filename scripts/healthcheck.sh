@@ -75,7 +75,7 @@ check_public_route "auth" "auth.${base_domain}"
 # 보호 서브도메인은 미인증 요청을 auth 로그인으로 302 보내야 한다.
 # 200이면 인증이 빠진 것이고, 5xx면 Tinyauth나 nginx 연결이 깨진 것이다.
 login_prefix="${health_scheme}://auth.${base_domain}/login?"
-for name in erd notes info grafana; do
+for name in erd notes info grafana ntfy; do
   host="${name}.${base_domain}"
   echo "[healthcheck] ${name} redirects to login (${health_scheme}://${host})"
   got="$(public_curl "$host" / -sS -o /dev/null -w '%{http_code} %{redirect_url}' || true)"

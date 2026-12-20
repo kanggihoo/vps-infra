@@ -98,6 +98,10 @@ if [ "${TLS_MODE:-none}" = "live" ]; then
     echo "[deploy] TLS_MODE=live에서는 TINYAUTH_OAUTH_WHITELIST가 필요하다" >&2
     exit 2
   fi
+  if [[ -z "${NTFY_AUTH_USERS:-}" || -z "${NTFY_INFRA_TOKEN:-}" || -z "${NTFY_INFO_TOKEN:-}" || -z "${NTFY_GRAFANA_TOKEN:-}" || -z "${NTFY_MAC_TOKEN:-}" ]]; then
+    echo "[deploy] TLS_MODE=live에서는 ntfy 계정과 발행·구독 토큰이 필요하다" >&2
+    exit 2
+  fi
 fi
 
 # ------------------------------------------------------------------------------
@@ -200,6 +204,10 @@ fi
 # Dockerfile 빌드 대상이 아닌 외부 공식 이미지(nginx, postgres, redis 등)를 미리 pull
 echo "[deploy] pulling images"
 docker compose pull --ignore-buildable
+# Portal은 GHCR에서 받아도 알림 대시보드는 이번 checkout으로 빌드한다.
+if [[ "$build_mode" == --no-build ]]; then
+  docker compose build notification
+fi
 
 # 배포 전 Nginx 템플릿 환경변수 치환 및 문법 사전 검증
 validate_nginx_template
