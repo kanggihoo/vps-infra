@@ -12,40 +12,61 @@ on:
     secrets:
       VPS_DEPLOY_KEY:
         required: true
-permissions: {}
+      TS_CLIENT_ID:
+        required: true
+      TS_AUDIENCE:
+        required: true
+      TS_VPS_IPV4:
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
 
 env:
   # 배포 대상. host key를 고정해 다른 서버에 접속하지 않는다(키가 바뀌면 배포가 실패한다).
-  VPS_HOST: 187.77.114.68
   VPS_USER: kkh
-  VPS_HOST_KEY: 187.77.114.68 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAkuL3u1JaTmO9cAZIcgiYyLJLIdDENedbywa+/YOsfo
+  VPS_HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAkuL3u1JaTmO9cAZIcgiYyLJLIdDENedbywa+/YOsfo
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    outputs:
+      retry: ${{ steps.ssh.outputs.retry }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    steps:
+    steps: &deploy_steps
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/deploy-ssh
+
+      - name: Connect to the VPS tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:vps-infra-deploy
+          args: --accept-dns=false --shields-up
+          ping: ${{ secrets.TS_VPS_IPV4 }}
+          use-cache: 'false'
+          log-mode: quiet
+
       - name: Deploy over SSH
+        id: ssh
         env:
+          VPS_HOST: ${{ secrets.TS_VPS_IPV4 }}
           DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
           TARGET: ${{ inputs.target }}
           DIGEST: ${{ inputs.digest }}
           USE_GHCR: ${{ inputs.use-ghcr }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$VPS_HOST_KEY" > ~/.ssh/known_hosts
-          request="$GITHUB_SHA $TARGET"
-          if [[ "$USE_GHCR" == true ]]; then
-            [[ -z "$DIGEST" || "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-            if [[ "$GITHUB_EVENT_NAME" == push && -z "$DIGEST" ]]; then
-              echo "::error::Published Portal digest is missing."
-              exit 1
-            fi
-            request+=" ${DIGEST:-reuse}"
-          fi
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 \
-            "$VPS_USER@$VPS_HOST" "$request"
+        run: ./scripts/deploy-ssh/send.sh
+
+  # 원격 명령을 보내기 전 TCP 연결 시간 초과만 새 runner에서 한 번 재시도한다.
+  deploy_retry:
+    needs: deploy
+    if: needs.deploy.outputs.retry == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps: *deploy_steps

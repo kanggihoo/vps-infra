@@ -26,13 +26,18 @@ jobs:
   deploy:
     needs: publish
     uses: ./.github/workflows/cd.yml
-    permissions: {}
+    permissions:
+      contents: read
+      id-token: write
     with:
       target: auto
       digest: ${{ needs.publish.outputs.digest }}
       use-ghcr: ${{ vars.PORTAL_GHCR_DEPLOY == 'true' }}
     secrets:
       VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+      TS_CLIENT_ID: ${{ secrets.TS_CLIENT_ID }}
+      TS_AUDIENCE: ${{ secrets.TS_AUDIENCE }}
+      TS_VPS_IPV4: ${{ secrets.TS_VPS_IPV4 }}
 
   # 배포 결과를 ntfy로 알린다(ADR 0023). 취소된 실행은 알리지 않는다.
   notify:

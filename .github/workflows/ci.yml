@@ -47,6 +47,9 @@ jobs:
         run: ./scripts/test-select-target.sh
 
       # deploy.sh의 .env 가드(live 계정·화이트리스트, 따옴표 없는 $)를 스택 없이 확인한다.
+      - name: Verify Tailscale deployment and retry
+        run: ./scripts/deploy-ssh/test-send.sh
+
       - name: Verify deploy guards
         run: ./scripts/test-deploy-guards.sh
 
