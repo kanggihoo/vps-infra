@@ -1,0 +1,8 @@
+[Unit]
+Description=Forward shared VPS deployments to the local OpenSSH server
+Requires=vps-info-ssh.socket
+After=vps-info-ssh.socket
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=8 --exit-idle-time=5min 127.0.0.1:22
+NoNewPrivileges=yes

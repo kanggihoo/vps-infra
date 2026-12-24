@@ -5,7 +5,7 @@ description: 각 레포의 GitHub Actions가 forced command로 묶인 key로 VPS
 tags: [deployment, github-actions, ssh, sops, docker-compose]
 generated:
   by: agent:codex
-  at: 2026-12-25T00:07:37+09:00
+  at: 2026-12-25T01:02:37+09:00
 ---
 
 # 개요
@@ -74,11 +74,11 @@ conflict가 있는 PR은 ruleset과 상관없이 GitHub가 merge를 막는다. P
 
 # Tailscale 접속
 
-`main.yml`과 `redeploy.yml`의 배포 job은 `cd.yml`에서만 GitHub OIDC를 사용한다. 임시 runner가 VPS의 Tailscale IPv4에서 TCP 2222로 연결하면 사용자 systemd의 `vps-info-ssh.socket`이 `127.0.0.1:22`의 OpenSSH로 전달한다. 두 저장소가 이 socket을 사용한다. Mac이나 별도 runner를 켜 둘 필요가 없다.
+`main.yml`과 `redeploy.yml`의 배포 job은 `cd.yml`에서만 GitHub OIDC를 사용한다. 임시 runner가 VPS의 Tailscale IPv4에서 TCP 2222로 연결하면 사용자 systemd의 `vps-info-ssh.socket`이 `127.0.0.1:22`의 OpenSSH로 전달한다. 두 저장소가 이 socket을 사용한다. 유닛 이름은 기존 서버와 호환되도록 유지하고 설치 파일과 유닛은 vps-infra에서 관리한다. Mac이나 별도 runner를 켜 둘 필요가 없다.
 
 ## 재구성
 
-1. VPS에서 `tailscale ip -4`, `systemctl --user is-active vps-info-ssh.socket`, `ss -lnt 'sport = :2222'`를 확인한다. Tailscale IPv4 한 주소만 수신해야 한다. 재설치는 VPS 배포 계정에서 `~/app/vps-info/scripts/deploy-ssh/install.sh`로 한다. 주소가 바뀌면 양쪽 저장소의 IP secret과 Tailscale 정책도 갱신한다.
+1. VPS에서 `tailscale ip -4`, `systemctl --user is-active vps-info-ssh.socket`, `ss -lnt 'sport = :2222'`를 확인한다. Tailscale IPv4 한 주소만 수신해야 한다. 재설치는 VPS 배포 계정에서 `~/app/vps-infra/scripts/deploy-ssh/install.sh`로 한다. 주소가 바뀌면 양쪽 저장소의 IP secret과 Tailscale 정책도 갱신한다.
 2. Tailscale 정책에서 관리자 소유 `tag:vps-infra-deploy`에 VPS 한 대의 `tcp:2222`만 허용한다. 정책 테스트에는 2222 허용과 22·443 거부를 둔다.
 3. Trust credentials에서 GitHub OIDC를 선택하고 Auth Keys의 Write 권한과 이 태그만 지정한다. issuer는 `https://token.actions.githubusercontent.com`이다. 아래 조건을 모두 적용한다.
 

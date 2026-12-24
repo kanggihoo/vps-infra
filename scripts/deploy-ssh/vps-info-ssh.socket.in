@@ -1,0 +1,9 @@
+[Unit]
+Description=Shared VPS deployment socket on Tailscale
+
+[Socket]
+ListenStream=@TAILSCALE_IPV4@:2222
+FreeBind=yes
+
+[Install]
+WantedBy=sockets.target

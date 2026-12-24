@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export PATH="$work:$PATH" GITHUB_OUTPUT="$work/output" GITHUB_JOB=deploy
+export record=$GITHUB_OUTPUT
 export GITHUB_SHA=0123456789abcdef0123456789abcdef01234567 GITHUB_EVENT_NAME=push
 export VPS_HOST=100.64.0.1 VPS_USER=kkh VPS_HOST_KEY='ssh-ed25519 fixture' DEPLOY_KEY=test-only
 export TARGET=auto DIGEST="sha256:$(printf '%064d' 1)" USE_GHCR=true
@@ -12,7 +13,7 @@ export TARGET=auto DIGEST="sha256:$(printf '%064d' 1)" USE_GHCR=true
 cat > "$work/ssh" <<'SSH'
 #!/usr/bin/env bash
 set -eu
-echo invoked > "$GITHUB_OUTPUT.call"
+echo invoked > "$record.call"
 [[ -z "${DEPLOY_KEY:-}" ]]
 [[ "$*" == *' -p 2222 '* && "$*" == *' -o StrictHostKeyChecking=yes '* ]]
 [[ "$*" == *' -o IdentitiesOnly=yes '* && "$*" == *' -o BatchMode=yes '* ]]
@@ -27,7 +28,7 @@ while (( $# > 2 )); do
 done
 [[ $1 == kkh@100.64.0.1 && $2 == "$GITHUB_SHA $EXPECTED" ]]
 [[ $(cat "$key") == test-only && $(cat "$hosts") == '[100.64.0.1]:2222 ssh-ed25519 fixture' ]]
-echo "$key" > "$GITHUB_OUTPUT.keypath"
+echo "$key" > "$record.keypath"
 printf '%s\n' "$SSH_LOG" > "$log"
 exit "$SSH_STATUS"
 SSH
@@ -35,19 +36,19 @@ chmod +x "$work/ssh"
 
 check() {
   local actual=0
-  : > "$GITHUB_OUTPUT"
-  : > "$GITHUB_OUTPUT.call"
-  : > "$GITHUB_OUTPUT.keypath"
+  : > "$record"
+  : > "$record.call"
+  : > "$record.keypath"
   EXPECTED=$1 SSH_STATUS=${3:-0} SSH_LOG=${4:-} ./send.sh > "$work/result" 2>&1 || actual=$?
-  if [[ "$actual" != "$2" || $(cat "$GITHUB_OUTPUT") != "${5:-}" ]]; then
+  if [[ "$actual" != "$2" || $(cat "$record") != "${5:-}" ]]; then
     cat "$work/result" >&2
     echo "expected exit $2, got $actual" >&2
     return 1
   fi
   if [[ -n "$1" ]]; then
-    [[ -s "$GITHUB_OUTPUT.keypath" && ! -f $(cat "$GITHUB_OUTPUT.keypath") ]]
+    [[ -s "$record.keypath" && ! -f $(cat "$record.keypath") ]]
   else
-    [[ ! -s "$GITHUB_OUTPUT.call" ]]
+    [[ ! -s "$record.call" ]]
   fi
 }
 
@@ -71,4 +72,9 @@ check "auto $DIGEST" 255 255 'Permission denied (publickey).'
 check "auto $DIGEST" 255 255 $'debug1: Connection established.\n'"$timeout"
 check "auto $DIGEST" 255 255 $'debug1: Sending command: deploy\n'"$timeout"
 check "auto $DIGEST" 42 42 'remote error'
+(unset USE_GHCR DIGEST GITHUB_EVENT_NAME GITHUB_JOB GITHUB_OUTPUT
+ check 'auto' 0
+ check 'auto' 255 255 "$timeout"
+ USE_GHCR=true check 'auto reuse' 0
+ GITHUB_JOB=deploy check 'auto' 255 255 "$timeout")
 echo 'Tailscale, SSH host key, deployment arguments and retry checks passed.'

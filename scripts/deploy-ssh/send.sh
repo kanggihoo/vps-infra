@@ -9,9 +9,10 @@ if ! [[ "$VPS_HOST" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])(\.(0|[1-9][0
 fi
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$TARGET" =~ ^(auto|all|portal|observability)$ ]] || exit 2
 request="$GITHUB_SHA $TARGET"
-if [[ "$USE_GHCR" == true ]]; then
+if [[ "${USE_GHCR:-false}" == true ]]; then
+  DIGEST=${DIGEST:-}
   [[ -z "$DIGEST" || "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 2
-  if [[ "$GITHUB_EVENT_NAME" == push && -z "$DIGEST" ]]; then
+  if [[ "${GITHUB_EVENT_NAME:-}" == push && -z "$DIGEST" ]]; then
     echo "::error::Published Portal digest is missing."
     exit 1
   fi
@@ -34,7 +35,7 @@ LC_ALL=C ssh -F /dev/null -v -E "$work/ssh.log" -p 2222 -i "$work/key" \
 
 # 원격 프로세스의 stderr와 분리한 OpenSSH 진단만 사용한다. 배포 시작 후의 255는 재실행하지 않는다.
 sed '/^debug[123]:/d' "$work/ssh.log" >&2
-if [[ "$status" == 255 && "$GITHUB_JOB" == deploy ]] &&
+if [[ "$status" == 255 && "${GITHUB_JOB:-}" == deploy && -n "${GITHUB_OUTPUT:-}" ]] &&
    ! grep -Eq '^debug1: (Connection established|Sending command:)|^Authenticated to ' "$work/ssh.log" &&
    grep -Eq '^ssh: connect to host [^ ]+ port 2222: (Connection|Operation) timed out[[:space:]]*$' "$work/ssh.log"; then
   echo "::warning::Tailscale TCP 연결 시간 초과. 새 runner에서 한 번 더 연결합니다."
