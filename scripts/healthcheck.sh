@@ -85,17 +85,23 @@ for name in erd notes info grafana ntfy; do
   esac
 done
 
-# Grafana 생존은 인증 뒤 공개 이름 대신 vps_proxy 안에서 직접 본다(ADR 0016, 별도 compose 프로젝트).
-echo "[healthcheck] grafana internal health (http://grafana:3000/api/health)"
-for attempt in $(seq 1 12); do
-  if docker compose exec -T nginx wget -qO- http://grafana:3000/api/health >/dev/null 2>&1; then
-    break
-  fi
-  if [ "$attempt" = 12 ]; then
-    echo "[healthcheck] grafana internal health failed after ${attempt} attempts" >&2
-    exit 1
-  fi
-  sleep 5
-done
+# 로그인 리다이렉트만으로는 실제 백엔드가 응답하는지 알 수 없다.
+check_internal() {
+  local url=$1
+  echo "[healthcheck] internal $url"
+  for attempt in $(seq 1 12); do
+    if docker compose exec -T nginx wget -T 5 -qO- "$url" >/dev/null 2>&1; then
+      return 0
+    fi
+    if [ "$attempt" = 12 ]; then
+      echo "[healthcheck] $url failed after ${attempt} attempts" >&2
+      return 1
+    fi
+    sleep 5
+  done
+}
+check_internal http://grafana:3000/api/health
+check_internal http://ntfy/v1/health
+check_internal http://notification:8080/healthz
 
 echo "[healthcheck] ok"

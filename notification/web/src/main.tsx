@@ -68,16 +68,22 @@ const time = (t: number) =>
     second: '2-digit',
   })
 
-async function load<T>(path: string, signal: AbortSignal): Promise<T> {
+class SessionExpired extends Error {}
+
+async function load<T>(path: string, signal: AbortSignal) {
   const response = await fetch('/api/' + path, { signal, redirect: 'error' })
-  if (response.status === 401) throw Error('로그인이 만료됐어요. 페이지를 다시 열어 로그인하세요.')
+  if (response.status === 401) throw new SessionExpired('로그인이 만료됐어요. 페이지를 다시 열어 로그인하세요.')
   if (!response.ok) throw Error('알림을 가져오지 못했어요. 서버 연결을 확인하고 새로고침하세요.')
-  return response.json()
+  return {
+    data: (await response.json()) as T,
+    truncated: response.headers.get('X-History-Truncated') === 'true',
+  }
 }
 
 function useFeed() {
   const [topics, setTopics] = useState<Topic[]>([])
   const [notes, setNotes] = useState<Note[]>([])
+  const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('연결 중')
   const [generation, reload] = useState(0)
@@ -85,6 +91,9 @@ function useFeed() {
     const ctrl = new AbortController()
     const { signal } = ctrl
     let active = true
+    let stream: EventSource
+    let retry: number | undefined
+    let delay = 1000
     let snapshot = 0
     let recent: Note[] | null = null
     setError('')
@@ -98,39 +107,68 @@ function useFeed() {
           load<Note[]>('notifications', signal),
         ])
         if (!active || seq !== snapshot) return
-        setTopics(catalog.topics)
-        setNotes([...new Map([...(recent ?? []), ...history].map((m) => [m.id, m])).values()])
+        setTopics(catalog.data.topics)
+        setTruncated(history.truncated)
+        setNotes([...new Map([...(recent ?? []), ...history.data].map((m) => [m.id, m])).values()].slice(0, 1000))
         recent = null
         setError('')
       } catch (e) {
         if (active && seq === snapshot) {
           recent = null
+          if (e instanceof SessionExpired) {
+            stream.close()
+            window.clearTimeout(retry)
+            setStatus('로그인 만료')
+            active = false
+          }
           setError(e instanceof Error ? e.message : '조회 실패')
         }
       }
     }
-    const stream = new EventSource('/api/stream')
-    stream.onmessage = ({ data }) => {
-      const m = JSON.parse(data) as Note
-      if (m.event === 'open') {
-        setStatus('실시간 연결')
-        void sync()
-      } else if (m.event === 'message') {
-        recent?.unshift(m)
-        setNotes((prev) => [m, ...prev.filter((n) => n.id !== m.id)])
+    function connect() {
+      if (!active) return
+      stream = new EventSource('/api/stream')
+      stream.onmessage = ({ data }) => {
+        let m: Note
+        try {
+          m = JSON.parse(data)
+        } catch {
+          setError('알림을 읽지 못했어요. 새로고침해서 내역을 확인하세요.')
+          return
+        }
+        if (m?.event === 'open') {
+          delay = 1000
+          setStatus('실시간 연결')
+          void sync()
+        } else if (m?.event === 'message') {
+          recent?.unshift(m)
+          if (recent && recent.length > 1000) recent.pop()
+          setNotes((prev) => [m, ...prev.filter((n) => n.id !== m.id)].slice(0, 1000))
+        }
+      }
+      stream.onerror = () => {
+        setStatus('연결 끊김')
+        if (stream.readyState !== EventSource.CLOSED) {
+          if (!snapshot) void sync()
+          return // 브라우저가 재연결한다.
+        }
+        // EventSource는 응답 코드를 제공하지 않는다. 같은 인증 경로로 세션을 확인한다.
+        void sync().then(() => {
+          if (!active) return
+          retry = window.setTimeout(connect, delay)
+          delay = Math.min(delay * 2, 30000)
+        })
       }
     }
-    stream.onerror = () => {
-      setStatus('연결 끊김')
-      if (!snapshot || stream.readyState === EventSource.CLOSED) void sync()
-    }
+    connect()
     return () => {
       active = false
+      window.clearTimeout(retry)
       ctrl.abort()
       stream.close()
     }
   }, [generation])
-  return { topics, notes, error, status, refresh: () => reload((v) => v + 1) }
+  return { topics, notes, error, status, truncated, refresh: () => reload((v) => v + 1) }
 }
 
 function Row({
@@ -179,7 +217,7 @@ function Row({
 }
 
 function App() {
-  const { notes, topics, error, status, refresh } = useFeed()
+  const { notes, topics, error, status, truncated, refresh } = useFeed()
   const [filter, select] = useState('')
   const [expanded, expand] = useState('')
   const [search, query] = useState('')
@@ -207,7 +245,7 @@ function App() {
         query('')
         input.current?.blur()
       }
-      if (e.key === '/' && document.activeElement !== input.current) {
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== input.current) {
         e.preventDefault()
         input.current?.focus()
       }
@@ -273,7 +311,7 @@ function App() {
               {active?.displayName ?? (filter === 'urgent' ? '중요 알림' : '전체 알림')}{' '}
               <span>{list.length}</span>
             </h1>
-            <label className="search">
+            <div className="search">
               <Search size={17} />
               <input
                 ref={input}
@@ -284,14 +322,15 @@ function App() {
                 aria-label="알림 검색"
               />
               {search ? (
-                <button aria-label="검색 지우기" onClick={() => query('')}>
+                <button type="button" aria-label="검색 지우기" onClick={() => query('')}>
                   <X size={16} />
                 </button>
               ) : (
                 <kbd>/</kbd>
               )}
-            </label>
+            </div>
           </div>
+          {truncated && <p className="info">알림이 많아 최근 내역만 표시합니다.</p>}
           {active && (
             <div className="info">
               <code>{active.name}</code> {active.description}

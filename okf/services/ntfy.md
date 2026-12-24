@@ -3,7 +3,9 @@ type: Service
 title: ntfy 알림
 description: vps-infra 배포, vps-info 검사·배포 결과와 Grafana 경보를 수신하는 토픽, 인증, 초기 배포와 로컬 검증 절차.
 tags: [ntfy, notifications, grafana]
-timestamp: 2026-12-20T00:00:00+09:00
+generated:
+  by: agent:codex
+  at: 2026-12-25T01:02:37+09:00
 ---
 
 # 구성
@@ -29,13 +31,20 @@ timestamp: 2026-12-20T00:00:00+09:00
 |---|---|---|
 | `GET /`, `GET /assets/*` | `notification:8080`의 정적 React 앱 | Tinyauth |
 | `GET /api/topics` | 이름, 표시명, 설명, 발행자 목록 | Tinyauth 또는 Mac 읽기 토큰 |
-| `GET /api/notifications` | ntfy 캐시의 메시지를 최신순 JSON 배열로 반환 | Tinyauth |
+| `GET /api/notifications` | 7일 내역 중 최근 1,000건, 원본 JSON 합계 4 MiB 이내에서 최신순으로 반환 | Tinyauth |
 | `GET /api/stream` | ntfy JSON Stream을 SSE로 중계 | Tinyauth |
+| `GET /v1/health` | ntfy 상태 확인. 그 외 `/v1/` 하위 경로는 nginx에서 404로 차단 | 공개 |
 | `POST /`, `PUT /`, `/<topic>/json`, `/<topic>/ws` 등 | 순정 ntfy | ntfy ACL |
 
 Go 서비스는 호스트에 포트를 열지 않는다. Grafana처럼 nginx가 덮어쓴 `Remote-User` 헤더를 신뢰하므로 `vps_proxy`에는 신뢰하는 서비스만 연결한다. 웹 세션은 토큰을 받지 않는다. Go는 서버 환경변수의 Mac 읽기 토큰으로만 ntfy를 호출하고 SQLite에 접근하지 않는다. 별도 DB나 관리용 Topic은 없다.
 
-웹 화면은 스트림이 열리면 내역을 조회하고 ID로 중복을 제거한다. 제목을 누르면 본문, 시각, 태그와 원본 링크를 펼친다. 중요 알림은 장애 발생, 배포 실패, 우선순위 4 이상 등의 과거 이벤트를 모은다. 복구가 와도 이전 장애 기록은 남는다.
+웹 화면은 스트림이 열리면 내역을 조회하고 ID로 중복을 제거한다. 조회 한도에 걸리면 서버가 `X-History-Truncated: true`를 보내고 화면에 일부 내역만 표시한다고 안내한다. ntfy의 7일 보관 기간은 그대로다.
+스트림 연결이 끊기면 브라우저가 다시 연결한다. 브라우저가 재시도를 중단하면 세션을 확인하고 1초부터 최대 30초 간격으로 다시 연결한다. 401 응답을 받으면 로그인 안내를 표시한다.
+
+nginx는 ntfy 요청의 메서드, 경로와 상태 코드를 기록한다. URL 쿼리와 인증 헤더는 access log에서 제외한다.
+배포 시 로그인 리다이렉트와 별도로 Docker 네트워크에서 `http://ntfy/v1/health`와 `http://notification:8080/healthz`의 응답을 확인한다. 이 검사만으로 토큰 권한이나 실제 전송 성공 여부를 알 수는 없다.
+
+제목을 누르면 본문, 시각, 태그와 원본 링크를 펼친다. 중요 알림은 장애 발생, 배포 실패, 우선순위 4 이상 등의 과거 이벤트를 모은다. 복구가 와도 이전 장애 기록은 남는다.
 
 # 토픽 변경
 
@@ -63,7 +72,7 @@ docker compose run --rm -d --no-deps --name vps-ntfy-local-nginx -p 127.0.0.1:18
 
 
 ```bash
-curl -fsS --noproxy '*' -H "Authorization: Bearer $(sed -n 's/^NTFY_MAC_TOKEN=//p' .env)" \
+curl -fsS --noproxy '*' -H @<(sed -n 's/^NTFY_MAC_TOKEN=/Authorization: Bearer /p' .env) \
   'http://ntfy.vps.localhost:18586/vps-deploy,vps-alerts,vps-info-ci,vps-info-deploy/json?poll=1'
 ```
 
