@@ -5,7 +5,7 @@ description: VPS의 메트릭·로그·트레이스를 Alloy 하나로 모아 Gr
 tags: [observability, grafana, prometheus, loki, tempo, alloy, monitoring]
 generated:
   by: agent:codex
-  at: 2026-12-24T23:24:57+09:00
+  at: 2026-12-25T01:02:37+09:00
 ---
 
 # 개요
@@ -15,13 +15,12 @@ generated:
 외부에는 `grafana.kkh-hub.tech`만 노출하고 Tinyauth로 로그인한다.
 
 ```txt
-nginx(otel 모듈) ─ span ─┐
-                          ▼
-모든 컨테이너 stdout ─ Docker API ─▶ Alloy ─▶ Prometheus (메트릭, 15일/5GB)
-호스트·컨테이너·probe ─ 내장 exporter ─┘    ├▶ Loki (로그, 7일)
-                                           └▶ Tempo (트레이스, 72시간)
-                                                 ▲
-                                        Grafana ─┘ ─▶ ntfy 알림
+nginx(gRPC), vps-info app·collector(HTTP) → Alloy → Tempo (트레이스, 72시간)
+모든 컨테이너 stdout·stderr → Docker API → Alloy → Loki (로그, 7일)
+호스트, 컨테이너, HTTP probe            → Alloy → Prometheus (메트릭, 15일/5GB)
+
+Grafana → Tempo, Loki, Prometheus 조회
+Grafana → ntfy 알림
 ```
 
 # 구성 파일
@@ -46,7 +45,7 @@ Grafana 생존 확인은 공개 이름 대신 `http://grafana:3000/api/health`�
 # 조회
 
 자체 개발 서비스의 공통 규격은 `docs/conventions/logging.md`에 있다. Portal은 아직 Go 기본 로거를 쓰고
-vps-info의 app과 collector는 Pino JSON을 쓴다. nginx access log와 외부 서비스는 각자의 형식을 유지한다.
+vps-info의 app, collector, migrate, llm은 Pino JSON을 쓴다. notification과 docker-state도 같은 필드로 JSON 로그를 남긴다. nginx access log와 외부 서비스는 각자의 형식을 유지한다.
 
 로그는 Grafana Explore의 LogQL로 본다. `docker logs`는 관측 스택 자체가 죽었을 때만 쓴다.
 
@@ -75,10 +74,11 @@ Docker monitoring에서 컨테이너 이름을 누르면 선택한 시간의 로
 표의 재시작 횟수는 현재 컨테이너의 Docker `RestartCount`다. 컨테이너를 교체하면 새로 센다.
 CPU는 표에서 코어 한 개, 상단에서 호스트 전체를 100%로 본다. 네트워크 수치는 내부 통신도 포함한다.
 
-`Focused`는 관측 스택의 info 로그, 앱의 일반 요청 시작·완료 메시지, 반복되는 probe와 조회 취소 등을 기본 화면에서 숨긴다.
+`Focused`는 관측 스택의 info 로그, 앱의 일반 요청 시작·완료 메시지(5xx 제외), 반복되는 probe와 조회 취소 등을 기본 화면에서 숨긴다.
 `Raw`를 선택하면 같은 검색 조건으로 원문을 본다. 두 대시보드 모두 JSON의 `level`을 우선한다.
 기존 텍스트 로그에는 줄 시작의 비정상 종료 문구와 Loki의 `detected_level`을 사용한다. 분류할 수 없으면 `Other`로 표시한다.
 `Errors and crashes`에는 Error와 Fatal을 함께 표시한다. `Focused`는 `msg` 옆에 식별자, 소요 시간, 예외 유형과 메시지를 보여 준다.
+검색어에 포함된 따옴표와 역슬래시를 그대로 찾을 수 있도록 Grafana가 검색어를 URL 인코딩하고 Loki가 복원해 원문과 비교한다.
 행을 펼치면 `event_time`에서 앱이 남긴 `time`을 확인할 수 있다. 목록의 시간축은 Loki에 저장된 시각을 따른다.
 Grafana가 기록한 쿼리에 `error`라는 단어가 있어도 로그 레벨이 info면 오류로 세지 않는다.
 Tempo 3.1에서 BackendScheduler가 작업을 기다리다 `NotFound desc = no jobs found`를 반환한 경우는 기본 화면에서 제외한다.
@@ -94,6 +94,7 @@ Alloy 교체 후 로그만 보이면 nginx의 OTel 전송 오류를 확인한다
 
 - `API health`는 Prometheus의 최신 내부 `/api/health` 결과다. DB 연결도 검사한다. `Collector`는 Docker의 실행 상태만 보여 준다. `Unknown`이면 해당 시계열이 없다. 실제 진행은 `Feed runs`와 `Article fetches`에서 확인한다.
 - Loki에서 `compose_project="vps-info"`의 JSON 로그를 집계한다. `api.request`의 상태 코드와 구간별 p95 응답 시간, `feed.fetch`와 `entry.prefetch`의 성공·실패 횟수를 구분한다. 상단 횟수는 선택한 기간의 합계다. 재시도는 한 번 더 세고, 새 Entry 수는 Feed 성공 로그의 `inserted`를 합한다.
+- `Errors and warnings`에서 HTTP 응답 코드와 수집 실패 사유, 예외 이름과 메시지를 확인한다. JSON으로 기록되기 전의 Node.js 오류도 원문으로 표시한다. `Recent collection attempts`에서도 실패 원인을 볼 수 있다.
 - 오류 횟수는 현재 미해결 건수와 다르다. 로그가 없으면 합계는 0이고 그래프는 비어 있다. 배포 전 구간에는 세 이벤트가 없다. 실패 후 복구 여부는 최근 수집 결과에서 확인한다.
 - 최근 요청 또는 수집 로그를 펼쳐 `View trace`를 누르거나 `Recent traces`의 Trace ID를 연다. Tempo에서 `resource.service.namespace = "vps-info"`로 검색한다. 앱 요청은 nginx → app → PostgreSQL, 독립 수집은 collector → HTTP·PostgreSQL 순서로 본다. 내부 직접 호출에는 nginx가 없다. DB 연결 대기와 쿼리 시간을 구분하며 외부 HTTP 시간은 응답 헤더 수신까지다.
 - app과 collector는 `vps_proxy`에서 `http://alloy:4318/v1/traces`로 전송한다. 로그에 ID가 있어도 72시간이 지나면 Tempo에서 찾을 수 없다. 방금 발생한 작업은 전송과 검색 반영에 몇 초가 걸린다.
@@ -103,6 +104,7 @@ Alloy 교체 후 로그만 보이면 nginx의 OTel 전송 오류를 확인한다
 `docker-state`는 15초 간격으로 Docker API에서 목록과 inspect 결과를 읽고 공유 볼륨의 `docker.prom`을 원자적으로 교체한다.
 Alloy의 textfile collector가 15초마다 이 파일을 읽는다. `vps_docker_*`에는 이름·Compose 프로젝트·서비스와 숫자만 담는다.
 환경변수와 검사 출력은 저장하지 않는다. 재시작 대기 중인 컨테이너도 검사하며, 종료한 일회성 작업은 제외한다.
+Compose 라벨이 없는 컨테이너는 메트릭과 로그 양쪽에서 프로젝트와 서비스 이름을 `standalone`으로 표시한다.
 Docker socket은 읽기 전용으로 마운트해도 호스트 제어 권한이 있다. 이 프로세스는 네트워크 없이 실행하며 외부 요청을 받지 않는다.
 
 VPS의 리소스는 cAdvisor의 `name`으로 묶는다. OrbStack에서 컨테이너별 cgroup을 볼 수 없으면
@@ -135,10 +137,10 @@ Alloy의 수집 경로와 로그 가공은 `observability/alloy/config.alloy` �
 |------|------|
 | High disk usage | `/` 사용률 85% 초과 5분 지속 |
 | Low available memory | 가용 메모리 500MiB 미만 2분 지속 |
-| HTTP probe failed | `probe_success` 0, 2분 지속. 대상: health, portal, auth, grafana, vps-info |
+| HTTP probe failed | `probe_success` 0, 2분 지속. 대상: health, portal, auth, ntfy, notification, grafana, vps-info |
 | Container restart loop | 최근 15분간 자동 재시작 3회 이상. 새 컨테이너는 첫 관측 전에 발생한 횟수도 포함 |
 | Container unhealthy | 실행 중인 컨테이너가 2분 연속 unhealthy |
-| Container stopped | 정지 또는 일시정지 2분 지속. 삭제된 컨테이너는 대상에서 빠진다 |
+| Container stopped | 정지, 일시정지 또는 생성 후 시작하지 못한 상태가 2분간 지속. 삭제된 컨테이너는 대상에서 빠진다 |
 | Container out of memory | cAdvisor OOM 이벤트가 최근 5분간 증가하거나 Docker가 OOM 종료로 표시 |
 | Docker metrics stale | 마지막 파일 갱신이 90초보다 오래된 상태가 1분 지속되거나 결과 없음 |
 

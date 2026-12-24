@@ -67,6 +67,8 @@ datasources:
         tags:
           - key: service.name
             value: compose_service
+          - key: service.namespace
+            value: compose_project
       # 트레이스 화면에 span 관계를 그래프로 보여 준다.
       nodeGraph:
         enabled: true

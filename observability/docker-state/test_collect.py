@@ -1,4 +1,5 @@
 """Docker Engine 응답에서 상태와 검사 시각을 읽는 규칙을 확인한다."""
+import json
 import unittest
 from unittest.mock import patch
 
@@ -43,6 +44,20 @@ class TestState(unittest.TestCase):
             data = collect.collect(False)
         self.assertEqual(data.count("vps_docker_status{"), 1)
         self.assertIn('service="app"} 0\n', data)
+
+    def test_standalone_and_stats_warning_omit_docker_response(self):
+        info = inspect()
+        info["Config"]["Labels"] = {}
+        with patch.object(collect, "get", side_effect=[[{"Id": "abc"}], info, OSError("omit-me")]), \
+                patch("builtins.print") as output:
+            data = collect.collect(True)
+        self.assertIn('project="standalone",service="standalone"', data)
+        line = output.call_args.args[0]
+        self.assertNotIn("omit-me", line)
+        record = json.loads(line)
+        self.assertEqual(record["level"], "warn")
+        self.assertTrue(record["msg"])
+        self.assertIsInstance(record["time"], int)
 
     def test_local_stats_sum_interfaces_and_exclude_cache(self):
         stats = {"cpu_stats": {"cpu_usage": {"total_usage": 2000000000}},

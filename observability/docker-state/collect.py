@@ -12,6 +12,11 @@ STATES = {"running": 1, "restarting": 2, "paused": 3, "created": 4, "removing": 
 HEALTH = {"healthy": 1, "unhealthy": 0, "starting": 2}
 
 
+def log(level, message, **fields):
+    print(json.dumps({"level": level, "time": time.time_ns() // 1_000_000,
+                      "msg": message, **fields}), flush=True)
+
+
 class Docker(HTTPConnection):
     def connect(self):
         self.sock = socket.socket(socket.AF_UNIX)
@@ -89,7 +94,7 @@ def collect(with_stats):
                 if stats:
                     values.update(resources(stats))
             except (OSError, HTTPException, KeyError, ValueError):
-                print("Docker stats unavailable:", labels["name"], flush=True)
+                log("warn", "Docker stats unavailable", containerName=labels["name"])
         tags = ",".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in labels.items())
         for metric, value in values.items():
             lines.append(f"vps_docker_{metric}{{{tags}}} {value}")
@@ -106,5 +111,5 @@ if __name__ == "__main__":
             tmp.replace(OUT)
         except (OSError, HTTPException, KeyError, ValueError) as exc:
             # inspect에는 환경변수가 포함될 수 있으므로 원문은 로그에 남기지 않는다.
-            print("Docker state collection failed:", type(exc).__name__, flush=True)
+            log("error", "Docker state collection failed", errorType=type(exc).__name__)
         time.sleep(15)
