@@ -3,7 +3,9 @@ type: Service
 title: 관측 스택 (Grafana·Prometheus·Loki·Tempo·Alloy)
 description: VPS의 메트릭·로그·트레이스를 Alloy 하나로 모아 Grafana에서 조회하고 ntfy로 알린다.
 tags: [observability, grafana, prometheus, loki, tempo, alloy, monitoring]
-timestamp: 2026-12-16T12:39:00+09:00
+generated:
+  by: agent:codex
+  at: 2026-12-24T23:24:57+09:00
 ---
 
 # 개요
@@ -44,7 +46,7 @@ Grafana 생존 확인은 공개 이름 대신 `http://grafana:3000/api/health`�
 # 조회
 
 자체 개발 서비스의 공통 규격은 `docs/conventions/logging.md`에 있다. Portal은 아직 Go 기본 로거를 쓰고
-vps-info는 JSON과 일반 텍스트가 섞여 있다. nginx access log와 외부 서비스는 각자의 형식을 유지한다.
+vps-info의 app과 collector는 Pino JSON을 쓴다. nginx access log와 외부 서비스는 각자의 형식을 유지한다.
 
 로그는 Grafana Explore의 LogQL로 본다. `docker logs`는 관측 스택 자체가 죽었을 때만 쓴다.
 
@@ -55,9 +57,8 @@ vps-info는 JSON과 일반 텍스트가 섞여 있다. nginx access log와 외�
 
 - 로그 레벨은 로그를 만드는 쪽이 쓴다. nginx는 access log에 HTTP 상태로 정한 `level`(5xx error, 4xx warn,
   나머지 info)을 쓰고, vps-info 서버는 pino 레벨을 이름(`"level":"info"`)으로 쓴다(vps-info
-  `docs/conventions/logging.md`). Alloy는 로그 내용을 바꾸지 않는다. 형식 없는 텍스트 줄
-  (vps-info collector·llm의 console.log)은 unknown이다.
-- nginx 로그 줄의 `trace_id`는 Tempo 트레이스로 링크된다.
+  `docs/conventions/logging.md`). Alloy는 로그 내용을 바꾸지 않는다. 레벨이 없는 텍스트 로그는 unknown으로 표시한다.
+- nginx와 vps-info의 로그에서 `trace_id`로 Tempo 트레이스를 연다.
 - 배포 로그는 여기 없다. 각 레포의 GitHub Actions run에서 본다([배포](/services/deploy.md)).
   Jenkins OTel trace·메트릭·빌드 로그는 [ADR 0021](../../docs/adr/0021-remove-jenkins.md)로 끊겼다.
 
@@ -67,6 +68,7 @@ vps-info는 JSON과 일반 텍스트가 섞여 있다. nginx access log와 외�
 | `Infra/Docker monitoring` | 15798 rev 16에서 출발해 기존 UID를 유지하고 패널을 교체했다. 프로젝트·컨테이너별 상태와 최근 오류, CPU·메모리·송수신량 |
 | `Infra/NGINX Logs` | grafana/jsonnet-libs nginx-mixin(12559 기반). nginx 요청과 응답 통계 |
 | `Observability/Container logs` | Loki에서 프로젝트·서비스·컨테이너별 로그와 오류 추이를 조회한다. `Level`로 심각도를 선택하고 `Search`로 원문을 검색한다. |
+| `Observability/VPS Info` | [VPS Info](https://grafana.kkh-hub.tech/d/vps-info/vps-info)에서 API 응답과 수집 결과, 오류, 요청별 Trace를 확인한다. |
 
 Docker monitoring에서 컨테이너 이름을 누르면 선택한 시간의 로그를 연다. 실행 상태와 Docker healthcheck 결과는 별개다.
 `Not set`은 검사 자체가 없는 경우다. 마지막 검사는 검사 종료 시각이며, 가동 시간은 마지막 시작 이후 경과 시간이다.
@@ -83,10 +85,18 @@ Tempo 3.1에서 BackendScheduler가 작업을 기다리다 `NotFound desc = no j
 저장소 장애나 다른 scheduler 오류는 제외하지 않는다.
 
 nginx 로그에서 행을 펼쳐 `View trace`를 누른다. Tempo에서 nginx span을 펼치고 `Logs for this trace`를 누르면
-같은 trace ID의 원본 로그를 찾는다. 현재 vps-info는 애플리케이션 구간을 계측하지 않아 nginx span만 보인다. nginx의 `service.name`은 Loki의 `compose_service`와 같다.
+같은 trace ID의 원본 로그를 찾는다. nginx의 `service.name`은 Loki의 `compose_service`와 같다.
 `service_name`은 컨테이너 이름인 `vps-nginx`라 일치하지 않는다. 외부 감시와 blackbox probe 요청은 trace를 내보내지 않는다.
 Alloy 교체 후 로그만 보이면 nginx의 OTel 전송 오류를 확인한다. 배포 스크립트는 Alloy 컨테이너가 바뀌면
 실행 중인 nginx에서 설정 검사 후 reload해 새 주소를 반영한다.
+
+# VPS Info
+
+- `API health`는 Prometheus의 최신 내부 `/api/health` 결과다. DB 연결도 검사한다. `Collector`는 Docker의 실행 상태만 보여 준다. `Unknown`이면 해당 시계열이 없다. 실제 진행은 `Feed runs`와 `Article fetches`에서 확인한다.
+- Loki에서 `compose_project="vps-info"`의 JSON 로그를 집계한다. `api.request`의 상태 코드와 구간별 p95 응답 시간, `feed.fetch`와 `entry.prefetch`의 성공·실패 횟수를 구분한다. 상단 횟수는 선택한 기간의 합계다. 재시도는 한 번 더 세고, 새 Entry 수는 Feed 성공 로그의 `inserted`를 합한다.
+- 오류 횟수는 현재 미해결 건수와 다르다. 로그가 없으면 합계는 0이고 그래프는 비어 있다. 배포 전 구간에는 세 이벤트가 없다. 실패 후 복구 여부는 최근 수집 결과에서 확인한다.
+- 최근 요청 또는 수집 로그를 펼쳐 `View trace`를 누르거나 `Recent traces`의 Trace ID를 연다. Tempo에서 `resource.service.namespace = "vps-info"`로 검색한다. 앱 요청은 nginx → app → PostgreSQL, 독립 수집은 collector → HTTP·PostgreSQL 순서로 본다. 내부 직접 호출에는 nginx가 없다. DB 연결 대기와 쿼리 시간을 구분하며 외부 HTTP 시간은 응답 헤더 수신까지다.
+- app과 collector는 `vps_proxy`에서 `http://alloy:4318/v1/traces`로 전송한다. 로그에 ID가 있어도 72시간이 지나면 Tempo에서 찾을 수 없다. 방금 발생한 작업은 전송과 검색 반영에 몇 초가 걸린다.
 
 # Docker 상태 수집
 
