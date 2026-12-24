@@ -115,6 +115,11 @@ login_redirect "notes /404.html" "notes.${base_domain}" /404.html
 login_redirect "notes 없는 경로(404 페이지)" "notes.${base_domain}" /no-such-note
 login_redirect "info 루트" "info.${base_domain}" /
 login_redirect "알림 대시보드" "ntfy.${base_domain}" /
+check "ntfy 상태 확인" "ntfy.${base_domain}" /v1/health 200
+check "ntfy 계정 조회 차단" "ntfy.${base_domain}" /v1/account 404
+for method in POST DELETE; do
+  check "ntfy 토큰 관리 차단 ($method)" "ntfy.${base_domain}" /v1/account/token 404 -X "$method" -H 'Authorization: Bearer invalid'
+done
 check "알림 내역은 인증 필수" "ntfy.${base_domain}" /api/notifications 401 -H 'Remote-User: spoof'
 check "토픽 목록은 잘못된 토큰을 거부" "ntfy.${base_domain}" /api/topics 401 -H 'Authorization: Bearer invalid'
 login_redirect "grafana 루트" "grafana.${base_domain}" /

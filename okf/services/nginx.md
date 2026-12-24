@@ -3,7 +3,9 @@ type: Service
 title: nginx 리버스 프록시
 description: VPS의 public HTTP/HTTPS 진입점.
 tags: [nginx, reverse-proxy, tls, certbot, docker]
-timestamp: 2026-11-29T00:00:00+09:00
+generated:
+  by: agent:codex
+  at: 2026-12-25T01:02:37+09:00
 ---
 
 # 개요
@@ -33,7 +35,7 @@ include한다. 모든 요청이 `auth_request /tinyauth`로 `tinyauth:3000/api/a
 | `erd.kkh-hub.tech` | [ERD 서빙](/services/erd.md) (정적 파일, Tinyauth SSO) | `nginx/templates/erd.conf.template` |
 | `notes.kkh-hub.tech` | Quartz 정적 사이트 (Tinyauth SSO) | `nginx/templates/notes.conf.template` |
 | `info.kkh-hub.tech` | [vps-info](/services/vps-info.md) (Tinyauth SSO) | `nginx/templates/vps-info.conf.template` |
-| `ntfy.kkh-hub.tech` | [알림 센터와 ntfy](ntfy.md) (웹은 Tinyauth, 원본 API는 토픽별 ACL) | `nginx/templates/ntfy.conf.template` |
+| `ntfy.kkh-hub.tech` | [알림 센터와 ntfy](ntfy.md) (웹은 Tinyauth, 발행·구독은 토픽별 ACL, 계정 API는 차단) | `nginx/templates/ntfy.conf.template` |
 | `grafana.kkh-hub.tech` | [관측 스택](/services/observability.md) (Tinyauth SSO, `Remote-User` Auth Proxy) | `nginx/templates/grafana.conf.template` |
 
 Traefik dashboard(`traefik.kkh-hub.tech`)와 SSAFY webhook 라우팅
@@ -65,10 +67,11 @@ default server(444)로 떨어진다. `CHALLENGE_DOMAINS`와 인증서 SAN에서�
 - 이미지는 `nginx:1.31.9-alpine-otel`이다. OpenTelemetry 모듈이 요청마다 span을 Alloy(`alloy:4317`)로 보내고
   `traceparent`를 백엔드로 전파한다([ADR 0017](../../docs/adr/0017-nginx-starts-traces.md)). Alloy가 없어도 nginx는 기동하고
   export 실패만 error 로그로 남긴다.
+- ntfy는 Trace를 보내지 않는다. 별도 access log 형식으로 쿼리 문자열과 Referer를 제외한다.
 - UptimeRobot과 Alloy blackbox probe 요청은 user agent로 걸러 trace하지 않는다.
 - access log는 Grafana NGINX 연동의 `json_analytics` 포맷이다. 커뮤니티 대시보드가 이 필드 이름을 전제하므로
   원본을 유지하고 `level`(HTTP 상태 기준), `trace_id`, `span_id`만 덧붙인다.
-- `vps_proxy`에서 공개 이름(`health`, `portal`, `grafana`, `auth`)을 alias로 갖는다. 컨테이너가 공개 IP로
+- `vps_proxy`에서 공개 이름(`health`, `portal`, `grafana`, `auth`, `ntfy`)을 alias로 갖는다. 컨테이너가 공개 IP로
   hairpin하지 못하므로 내부 probe가 이 alias로 nginx를 거친다.
 
 # 책임
