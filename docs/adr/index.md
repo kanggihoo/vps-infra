@@ -25,3 +25,4 @@
 * [Jenkins를 VPS에서 걷어낸다](0021-remove-jenkins.md) - 배포가 모두 Actions로 옮겨 Jenkins가 할 일이 없다. `jenkins/`, nginx 라우팅, 관측 스택의 Jenkins 수집을 지우고 컨테이너를 멈춘다.
 * [보호 서브도메인을 Basic Auth 대신 Tinyauth SSO로 지킨다](0022-tinyauth-sso.md) - erd·notes·info·grafana를 nginx auth_request + Tinyauth 24시간 쿠키 세션으로 묶고, Grafana는 Auth Proxy로 바꾼다.
 * [vps-infra 알림을 자체 호스팅한 ntfy로 옮긴다](0023-ntfy.md) - Actions와 Grafana가 토픽별로 발행하고 Mac이 스트림 하나를 구독한다.
+* [GitHub Actions에서 Tailscale을 통해 VPS에 배포한다](0024-tailscale-deploy.md) - 배포 job이 OIDC로 임시 기기를 등록하고 기존 OpenSSH 강제 명령으로 배포한다.
