@@ -3,7 +3,9 @@ type: Deployment Service
 title: 배포 (GitHub Actions + SSH forced command)
 description: 각 레포의 GitHub Actions가 forced command로 묶인 key로 VPS의 배포 스크립트에 SHA와 배포 옵션을 넘긴다. vps-infra는 scripts/ci-deploy.sh가 배포한다.
 tags: [deployment, github-actions, ssh, sops, docker-compose]
-timestamp: 2026-11-23T00:00:00+09:00
+generated:
+  by: agent:codex
+  at: 2026-12-25T00:07:37+09:00
 ---
 
 # 개요
@@ -70,6 +72,31 @@ conflict가 있는 PR은 ruleset과 상관없이 GitHub가 merge를 막는다. P
 - 같은 SHA 태그가 이미 있으면 publish는 중단한다. 기존 게시 요약에서 digest를 확인해 수동 배포한다. 실패한 job만 재실행하는 경우 게시 결과가 배포 job에 전달되는지는 첫 전환 검증에서 확인한다.
 - 전환 이전 상태로 복구해야 하면 `PORTAL_GHCR_DEPLOY`를 끄고 VPS에서 기존 2인자 명령으로 해당 SHA를 전체 재배포한다. 전환을 다시 시작할 때 먼저 새 parser를 포함하는 커밋을 배포한다.
 
+# Tailscale 접속
+
+`main.yml`과 `redeploy.yml`의 배포 job은 `cd.yml`에서만 GitHub OIDC를 사용한다. 임시 runner가 VPS의 Tailscale IPv4에서 TCP 2222로 연결하면 사용자 systemd의 `vps-info-ssh.socket`이 `127.0.0.1:22`의 OpenSSH로 전달한다. 두 저장소가 이 socket을 사용한다. Mac이나 별도 runner를 켜 둘 필요가 없다.
+
+## 재구성
+
+1. VPS에서 `tailscale ip -4`, `systemctl --user is-active vps-info-ssh.socket`, `ss -lnt 'sport = :2222'`를 확인한다. Tailscale IPv4 한 주소만 수신해야 한다. 재설치는 VPS 배포 계정에서 `~/app/vps-info/scripts/deploy-ssh/install.sh`로 한다. 주소가 바뀌면 양쪽 저장소의 IP secret과 Tailscale 정책도 갱신한다.
+2. Tailscale 정책에서 관리자 소유 `tag:vps-infra-deploy`에 VPS 한 대의 `tcp:2222`만 허용한다. 정책 테스트에는 2222 허용과 22·443 거부를 둔다.
+3. Trust credentials에서 GitHub OIDC를 선택하고 Auth Keys의 Write 권한과 이 태그만 지정한다. issuer는 `https://token.actions.githubusercontent.com`이다. 아래 조건을 모두 적용한다.
+
+| Claim | 값 |
+|---|---|
+| `sub` | `repo:kanggihoo/vps-infra:ref:refs/heads/main` |
+| `repository_id` | `1283653538` |
+| `job_workflow_ref` | `kanggihoo/vps-infra/.github/workflows/cd.yml@refs/heads/main` |
+
+`sub`의 앞부분은 `gh api repos/kanggihoo/vps-infra/actions/oidc/customization/sub --jq .sub_claim_prefix`로 확인한다. GitHub의 subject 형식이 바뀌면 신뢰 조건도 갱신한다.
+Actions repository secrets에 해당 credential의 `TS_CLIENT_ID`, `TS_AUDIENCE`와 VPS의 `TS_VPS_IPV4`를 등록한다.
+
+## 장애 확인
+
+- `Connect to the VPS tailnet`에서 실패하면 OIDC 조건과 태그, VPS 온라인 상태를 확인한다. `Deploy over SSH`에서 실패하면 socket과 host key, 배포 키 순서로 확인한다.
+- TCP 연결 전 시간 초과만 새 runner에서 한 번 재시도한다. 배포를 시작한 뒤 연결이 끊기면 `.deploy-state/last-successful-sha`와 실행 중인 Portal을 먼저 확인한다. ntfy에는 최종 결과를 보낸다.
+- 정상 배포 뒤에는 main의 `Infra redeploy`를 `target=auto`로 실행해 같은 SHA의 healthcheck를 확인할 수 있다. Tailscale 장애 시 기존 관리자 SSH로 접속해 게시한 이미지의 digest와 해당 main SHA로 `~/app/vps-infra/scripts/ci-deploy.sh <sha> auto <digest>`를 실행한다. 공유 socket을 중지하지 않는다.
+
 # 배포 key
 
 - `~/.ssh/authorized_keys`의 `command="/home/kkh/app/vps-infra/scripts/ci-deploy.sh",restrict` 한 줄(comment `vps-infra-deploy`)이다.
@@ -85,6 +112,7 @@ conflict가 있는 PR은 ruleset과 상관없이 GitHub가 merge를 막는다. P
 
 # 관련 개념
 
+- [GitHub Actions에서 Tailscale을 통해 VPS에 배포한다](../../docs/adr/0024-tailscale-deploy.md)
 - [vps-infra 배포를 GitHub Actions + SSH forced command로 옮긴다](../../docs/adr/0020-infra-cd-on-github-actions.md)
 - [Jenkins를 VPS에서 걷어낸다](../../docs/adr/0021-remove-jenkins.md)
 - [vps-info (Signal Archive)](/services/vps-info.md)
