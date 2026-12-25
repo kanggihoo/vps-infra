@@ -1,7 +1,8 @@
 # ============================================================
 # Grafana 알림 설정 (ADR 0016)
 #
-# 알림은 세 부분으로 이뤄진다. 셋 다 이 파일이 원본이다.
+# Grafana 알림과 ntfy 메시지 형식은 이 파일에서 관리한다.
+#   templates      제목, 본문과 링크
 #   contactPoints  어디로 보내나 (ntfy)
 #   policies       어떻게 묶고 얼마나 자주 보내나
 #   groups         무엇을 감시하나 (알림 규칙)
@@ -40,7 +41,7 @@ contactPoints:
                 "topic" "vps-alerts"
                 "title" (tmpl.Exec "vps.title" .)
                 "message" (tmpl.Exec "vps.body" .)
-                "click" (or (index .Alerts 0).PanelURL (index .Alerts 0).GeneratorURL)
+                "click" (or (index (or .Alerts.Firing .Alerts) 0).PanelURL (index (or .Alerts.Firing .Alerts) 0).GeneratorURL)
               | data.ToJSON }}
           httpMethod: POST
           authorization_scheme: Bearer
@@ -57,8 +58,12 @@ templates:
       {{ if .Alerts.Firing }}🚨 [FIRING:{{ len .Alerts.Firing }}]{{ else }}✅ [RESOLVED]{{ end }} {{ .GroupLabels.alertname }}
       {{- end }}
       {{ define "vps.body" -}}
-      {{ range .Alerts -}}
-      {{ if eq .Status "firing" }}발생{{ else }}해제{{ end }} · {{ or .Annotations.summary .Labels.alertname }}
+      {{ if gt (len .Alerts) 6 }}발생 {{ len .Alerts.Firing }}건 · 해제 {{ len .Alerts.Resolved }}건 중 6건 표시
+      {{ end -}}
+      {{ range $i, $alert := .Alerts -}}
+      {{ if lt $i 6 -}}
+      {{ if eq .Status "firing" }}발생{{ else }}해제{{ end }} · {{ printf "%.120s" (or .Annotations.summary .Labels.alertname) }}
+      {{ end -}}
       {{ end -}}
       {{ end }}
 
