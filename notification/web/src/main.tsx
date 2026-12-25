@@ -72,7 +72,7 @@ class SessionExpired extends Error {}
 
 async function load<T>(path: string, signal: AbortSignal) {
   const response = await fetch('/api/' + path, { signal, redirect: 'error' })
-  if (response.status === 401) throw new SessionExpired('로그인이 만료됐어요. 페이지를 다시 열어 로그인하세요.')
+  if (response.status === 401) throw new SessionExpired()
   if (!response.ok) throw Error('알림을 가져오지 못했어요. 서버 연결을 확인하고 새로고침하세요.')
   return {
     data: (await response.json()) as T,
@@ -89,7 +89,7 @@ interface CurrentAlert {
   link?: string
 }
 
-function CurrentAlerts({ revision }: { revision: string }) {
+function CurrentAlerts({ revision, expire }: { revision: string; expire: () => void }) {
   const [alerts, setAlerts] = useState<CurrentAlert[]>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -105,11 +105,14 @@ function CurrentAlerts({ revision }: { revision: string }) {
           setAlerts(data)
           setFailed(false)
         }
-      } catch {
-        if (!signal.aborted) {
-          setAlerts(undefined)
-          setFailed(true)
+      } catch (error) {
+        if (signal.aborted) return
+        if (error instanceof SessionExpired) {
+          expire()
+          return
         }
+        setAlerts(undefined)
+        setFailed(true)
       }
     }
     void sync()
@@ -120,7 +123,7 @@ function CurrentAlerts({ revision }: { revision: string }) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [revision])
+  }, [revision, expire])
   if (!alerts) return <p role="status" className="info">
     {failed ? 'Grafana에서 현재 경보를 확인할 수 없습니다.' : '현재 경보를 확인하고 있습니다.'}
   </p>
@@ -154,7 +157,10 @@ function useFeed() {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('연결 중')
   const [generation, reload] = useState(0)
+  const [expired, setExpired] = useState(false)
+  const expire = React.useCallback(() => setExpired(true), [])
   useEffect(() => {
+    if (expired) return
     const ctrl = new AbortController()
     const { signal } = ctrl
     let active = true
@@ -183,10 +189,8 @@ function useFeed() {
         if (active && seq === snapshot) {
           recent = null
           if (e instanceof SessionExpired) {
-            stream.close()
-            window.clearTimeout(retry)
-            setStatus('로그인 만료')
-            active = false
+            expire()
+            return
           }
           setError(e instanceof Error ? e.message : '조회 실패')
         }
@@ -234,8 +238,16 @@ function useFeed() {
       ctrl.abort()
       stream.close()
     }
-  }, [generation])
-  return { topics, notes, error, status, truncated, generation, refresh: () => reload((v) => v + 1) }
+  }, [generation, expired, expire])
+  function refresh() {
+    if (expired) location.reload()
+    else reload((v) => v + 1)
+  }
+  return {
+    topics, notes, truncated, generation, refresh, expired, expire,
+    status: expired ? '로그인 만료' : status,
+    error: expired ? '로그인이 만료됐어요. 페이지를 다시 열어 로그인하세요.' : error,
+  }
 }
 
 function Row({
@@ -288,7 +300,7 @@ function Row({
 }
 
 function App() {
-  const { notes, topics, error, status, truncated, generation, refresh } = useFeed()
+  const { notes, topics, error, status, truncated, generation, refresh, expired, expire } = useFeed()
   const [filter, select] = useState('')
   const [expanded, expand] = useState('')
   const [search, query] = useState('')
@@ -405,8 +417,8 @@ function App() {
               )}
             </div>
           </div>
-          {(!filter || filter === 'vps-alerts' || filter === 'urgent') && (
-            <CurrentAlerts revision={revision} />
+          {!expired && (!filter || filter === 'vps-alerts' || filter === 'urgent') && (
+            <CurrentAlerts revision={revision} expire={expire} />
           )}
           {truncated && <p className="info">알림이 많아 최근 내역만 표시합니다.</p>}
           {active && (

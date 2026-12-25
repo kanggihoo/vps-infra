@@ -62,7 +62,7 @@ templates:
       {{ end -}}
       {{ range $i, $alert := .Alerts -}}
       {{ if lt $i 6 -}}
-      {{ if eq .Status "firing" }}발생{{ else }}해제{{ end }} · {{ printf "%.120s" (or .Annotations.summary .Labels.alertname) }}
+      {{ if eq .Status "firing" }}발생{{ else }}해제{{ end }} · {{ printf "%.120s" (or .Annotations.summary .Labels.rulename .Labels.alertname) }}
       {{ end -}}
       {{ end -}}
       {{ end }}

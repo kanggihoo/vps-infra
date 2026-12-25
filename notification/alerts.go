@@ -65,6 +65,9 @@ func (a api) currentAlerts(ctx context.Context, user string) ([]currentAlert, er
 			ID: r.Fingerprint, Title: title, Summary: r.Annotations["summary"],
 			Time: r.StartsAt.Unix(), Suppressed: r.Status.State == "suppressed",
 		}
+		if item.Summary == "" {
+			item.Summary = r.Labels["rulename"]
+		}
 		if a.grafanaPublic != "" {
 			item.Link = a.grafanaPublic + "/alerting/list"
 			uid, id := r.Annotations["__dashboardUid__"], r.Annotations["__panelId__"]
