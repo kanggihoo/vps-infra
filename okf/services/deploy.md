@@ -5,7 +5,7 @@ description: 각 레포의 GitHub Actions가 forced command로 묶인 key로 VPS
 tags: [deployment, github-actions, ssh, sops, docker-compose]
 generated:
   by: agent:codex
-  at: 2026-12-25T01:02:37+09:00
+  at: 2026-12-25T21:40:09+09:00
 ---
 
 # 개요
@@ -25,11 +25,13 @@ vps-info 쪽 상세는 [vps-info](/services/vps-info.md)에 있다. 이 문서�
 
 ```txt
 PR          → pr.yml (Infra PR)          → ci.yml → gate
-main push   → main.yml (Infra deploy)    → ci.yml → gate → publish.yml (GHCR Portal SHA 태그 게시, digest 출력) → cd.yml → ntfy
+main push   → main.yml (Infra deploy)    → ci.yml → gate
+  문서만 변경 → cd.yml (check-docs) → VPS에서도 문서 변경만 확인되면 종료
+  배포 필요  → publish.yml (GHCR Portal SHA 태그 게시, digest 출력) → cd.yml → ntfy
 main 수동 실행 → redeploy.yml (Infra redeploy) → cd.yml (입력 digest 또는 기존 적용 기록) → ntfy
 ```
 
-workflow는 trigger마다 파일 하나로 나뉜다. 각 파일은 분기 없이 위에서 아래로 실행된다. `ci.yml`, `publish.yml`, `cd.yml`은 이 세 파일이 호출하는 reusable workflow다.
+workflow는 trigger마다 파일 하나로 나뉜다. `ci.yml`, `publish.yml`, `cd.yml`은 이 세 파일이 호출하는 reusable workflow다.
 
 - `main.yml`은 PR에서 통과한 CI를 merge 결과 commit에 다시 실행한다. ruleset의 strict check가 PR이 최신 main을 포함하도록 강제하지만, main 쪽 CI는 검증되지 않은 tree가 VPS로 가는 것을 한 번 더 막는다.
 - `redeploy.yml`은 CI를 실행하지 않는다. 이미 main에서 검증된 SHA를 다시 적용하기 때문이다. 수동 실행은 아무 branch에서나 할 수 있으므로 `cd.yml`의 `github.ref == 'refs/heads/main'` guard가 main 외 branch의 배포를 막는다.
@@ -43,6 +45,16 @@ workflow는 trigger마다 파일 하나로 나뉜다. 각 파일은 분기 없�
 - VPS는 고정된 Portal repository에서 digest를 pull하고 OCI revision을 검증한다. `tools`를 빌드한 뒤 SOPS에서 `.env`와 secret을 복호화한다. Portal은 pull한 이미지로 기동하고 nginx를 거친 `/api/version`이 요청 SHA인지 검사한다.
 - healthcheck 성공 후 `.deploy-state/portal`에 적용된 Portal SHA와 digest를 기록한다. `observability` 배포에서는 기존 Portal을 확인하며 그 기록을 유지한다. `.deploy-state/last-successful-sha`는 `auto` 또는 `all` 적용 뒤 갱신한다.
 - checkout은 detached HEAD다. 현재 checkout SHA, 인프라의 성공 범위, 실행 중인 Portal은 각각 `git log -1`, `.deploy-state/last-successful-sha`, `.deploy-state/portal`로 확인한다.
+
+# 문서만 바뀐 경우
+
+`docs/`, `okf/`, 저장소 루트의 `*.md`만 바뀌면 문서 변경으로 분류한다. `docs/`의 스크린샷도 포함한다. `portal/public/skills/*.md`는 Portal에서 제공하므로 배포한다. 파일을 옮길 때는 원래 경로도 검사한다.
+
+1. main push에서 CI는 Portal 빌드 검증까지 실행한다. 이번 push가 문서 변경이면 `check_docs`가 Tailscale과 SSH로 VPS에 접속한다.
+2. VPS는 배포 lock을 잡고 마지막 성공 SHA부터 요청 SHA까지 비교한다. 예를 들어 nginx 변경의 배포가 실패한 뒤 README를 고쳤다면 누적 범위에 nginx가 남아 있다. 이때는 `deploy-required`를 반환하고 평소처럼 이미지를 게시한 뒤 `auto`로 배포한다. 성공 기록이 없거나 이력이 끊겨도 전체 배포 경로를 따른다.
+3. 누적 변경도 문서뿐이면 VPS는 checkout과 `.deploy-state/last-successful-sha`만 갱신하고 `docs-only`를 반환한다. `.deploy-state/portal`에는 실행 중인 이미지의 SHA와 digest가 남는다. GHCR 게시, secret 복호화, 컨테이너 재생성, healthcheck, ntfy 배포 성공 알림은 생략한다. SSH 확인이 실패하면 workflow도 실패하고 ntfy로 알린다.
+
+`none`은 VPS가 내부에서 판정하는 값이다. SSH 인자로 지정할 수 없다. 문서 전용 커밋에는 GHCR 이미지가 없으므로 수동으로 전체 롤백할 때는 이미지가 게시된 이전 SHA와 digest를 사용한다.
 
 # GHCR 배포 전환
 
