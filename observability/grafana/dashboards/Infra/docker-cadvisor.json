@@ -350,7 +350,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / scalar(count(count by (cpu) (node_cpu_seconds_total{mode=\"idle\"}))) or vector(0)",
+          "expr": "100 * sum((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / scalar(count(count by (cpu) (node_cpu_seconds_total{mode=\"idle\"}))) or vector(0)",
           "legendFormat": "",
           "editorMode": "code",
           "format": "time_series",
@@ -413,7 +413,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum((sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"}) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / scalar(max(node_memory_MemTotal_bytes)) or vector(0)",
+          "expr": "100 * sum((sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"} and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / scalar(max(node_memory_MemTotal_bytes)) or vector(0)",
           "legendFormat": "",
           "editorMode": "code",
           "format": "time_series",
@@ -476,7 +476,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"})",
+          "expr": "max by (name) ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)))",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -489,7 +489,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (name) ((vps_docker_health{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) or (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} * 0 - 2))",
+          "expr": "max by (name) ((vps_docker_health{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) == 1)) or ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) * 0 - 2))",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -502,7 +502,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (name) ((time() - vps_docker_started_seconds{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) and (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1))",
+          "expr": "max by (name) ((time() - vps_docker_started_seconds{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) and ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) == 1))",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -528,7 +528,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * ((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1))",
+          "expr": "100 * ((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) == 1))",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -541,7 +541,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"}) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
+          "expr": "(sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"} and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) == 1)",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -927,7 +927,7 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "OOM events over 5 minutes",
+      "title": "Container OOM events over 5 minutes",
       "gridPos": {
         "x": 12,
         "y": 20,
@@ -988,12 +988,155 @@
       "description": "cAdvisor OOM events or a Docker OOM termination in the last five minutes."
     },
     {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Memory usage vs. limit",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "100 * ((sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"} and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / on(name) max by(name) (vps_docker_memory_limit_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"} > 0)",
+          "legendFormat": "{{name}}",
+          "editorMode": "code",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "width": 206
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisSoftMax": 100
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 85
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "description": "Working set as a percentage of the Docker memory limit. Unlimited containers are excluded. Warning above 85% for 2 minutes."
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Host OOM kills over 5 minutes",
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(increase(node_vmstat_oom_kill[5m]))",
+          "legendFormat": "Host OOM kills",
+          "editorMode": "code",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "width": 206
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "description": "Kernel counter across the entire VPS. Project and container filters do not apply. Compare with restarts to investigate the affected service."
+    },
+    {
       "id": 10,
       "type": "logs",
       "title": "Errors and crashes",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 36,
         "w": 24,
         "h": 9
       },
@@ -1038,7 +1181,7 @@
       "title": "CPU by container",
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 45,
         "w": 12,
         "h": 9
       },
@@ -1053,7 +1196,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * ((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1))",
+          "expr": "100 * ((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1))",
           "legendFormat": "{{name}}",
           "editorMode": "code",
           "format": "time_series",
@@ -1101,7 +1244,7 @@
       "title": "Memory working set",
       "gridPos": {
         "x": 12,
-        "y": 37,
+        "y": 45,
         "w": 12,
         "h": 9
       },
@@ -1116,7 +1259,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"}) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
+          "expr": "(sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"} and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
           "legendFormat": "{{name}}",
           "editorMode": "code",
           "format": "time_series",
@@ -1164,7 +1307,7 @@
       "title": "Network received",
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 54,
         "w": 12,
         "h": 9
       },
@@ -1179,7 +1322,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by(name) (rate(container_network_receive_bytes_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_rx_bytes_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
+          "expr": "(sum by(name) (rate(container_network_receive_bytes_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_rx_bytes_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
           "legendFormat": "{{name}}",
           "editorMode": "code",
           "format": "time_series",
@@ -1227,7 +1370,7 @@
       "title": "Network sent",
       "gridPos": {
         "x": 12,
-        "y": 46,
+        "y": 54,
         "w": 12,
         "h": 9
       },
@@ -1242,7 +1385,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by(name) (rate(container_network_transmit_bytes_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_tx_bytes_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
+          "expr": "(sum by(name) (rate(container_network_transmit_bytes_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_tx_bytes_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
           "legendFormat": "{{name}}",
           "editorMode": "code",
           "format": "time_series",

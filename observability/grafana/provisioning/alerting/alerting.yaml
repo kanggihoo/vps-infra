@@ -238,6 +238,7 @@ groups:
               conditions:
                 - evaluator: { type: gt, params: [0] }
 
+      # 배포 중 잠깐 생긴 Compose 이름과 갱신이 멈춘 상태 파일은 판정에서 제외한다.
       - uid: docker-stopped
         title: Container stopped
         condition: C
@@ -256,7 +257,9 @@ groups:
               refId: A
               instant: true
               expr: >-
-                (vps_docker_status == bool 0) + (vps_docker_status == bool 3) + (vps_docker_status == bool 4)
+                ((vps_docker_status == bool 0) + (vps_docker_status == bool 3) + (vps_docker_status == bool 4))
+                and (time() - timestamp(vps_docker_status) < 60)
+                and on() (time() - vps_docker_collected_seconds < 60)
           - refId: B
             datasourceUid: __expr__
             model: { refId: B, type: reduce, expression: A, reducer: last }
@@ -299,6 +302,74 @@ groups:
               expression: B
               conditions:
                 - evaluator: { type: gt, params: [0] }
+
+      - uid: host-oom
+        title: Host OOM kill
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: "The kernel killed a process on the VPS in the last 5 minutes"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                max(increase(node_vmstat_oom_kill[5m]))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: docker-memory-limit
+        title: Container memory near limit
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} has used over 85% of its memory limit for 2 minutes"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                100 * (
+                  (sum by(name) (container_memory_working_set_bytes{name!=""}
+                    and on(name,instance,id) topk by(name) (1, container_last_seen{name!=""} > time() - 90))
+                  or sum by(name) (vps_docker_memory_bytes{instance="docker"}))
+                  and on(name) (vps_docker_status{instance="docker"} == 1)
+                ) / on(name) max by(name) (vps_docker_memory_limit_bytes{instance="docker"} > 0)
+                and on() (time() - vps_docker_collected_seconds < 60)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [85] }
 
       - uid: docker-state-stale
         title: Docker metrics stale
