@@ -101,6 +101,7 @@ services:
     restart: unless-stopped
     environment:
       NTFY_READ_TOKEN: ${NTFY_MAC_TOKEN:-}
+      GRAFANA_PUBLIC_URL: ${HEALTHCHECK_SCHEME:-http}://grafana.${BASE_DOMAIN:-vps.localhost}
     networks:
       - proxy
     depends_on:

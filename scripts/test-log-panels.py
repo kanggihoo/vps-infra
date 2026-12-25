@@ -7,6 +7,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1] / "observability"
 LOGS = "Observability/container-logs"
 INFO = "Observability/vps-info"
@@ -122,6 +124,70 @@ def check(base):
         assert len(volume) == count, volume
 
 
+def check_alerts(base):
+    config = yaml.safe_load((ROOT / 'grafana/provisioning/alerting/alerting.yaml').read_text())
+    expr = {r['uid']: r['data'][0]['model']['expr'] for group in config['groups'] for r in group['rules']}
+    # 대시보드 테스트와 겹치지 않도록 4분 전 로그를 넣고 그 직후 시점을 평가한다.
+    at = int(time.time()) - 240
+    timestamp = (at - 1) * 1_000_000_000
+
+    def read(uid):
+        with urlopen(
+            base + '/loki/api/v1/query?' + urlencode(dict(query=expr[uid], time=at)), timeout=10
+        ) as res:
+            return [(row['metric'], float(row['value'][1])) for row in json.load(res)['data']['result']]
+
+    def send(name, logs):
+        nonlocal timestamp
+        labels = {
+            'compose_project': 'vps-infra' if name == 'vps-nginx' else 'vps-info',
+            'compose_service': name,
+            'container': name if name == 'vps-nginx' else 'vps-info-' + name + '-1',
+        }
+        now = timestamp
+        timestamp += len(logs)
+        rows = [[str(now + i), json.dumps(m, separators=(',', ':'))] for i, m in enumerate(logs)]
+        body = json.dumps({'streams': [{'stream': labels, 'values': rows}]}).encode()
+        with urlopen(
+            Request(base + '/loki/api/v1/push', body, {'Content-Type': 'application/json'}), timeout=5
+        ):
+            pass
+
+    assert read('info-collector-idle') == [({}, 0)]
+    api = dict(event='api.request', durationMs=2500)
+    send('app', [dict(api, statusCode=500)] * 5 + [dict(api, statusCode=200)] * 14)
+    assert read('info-api-latency') == []
+    send('app', [dict(api, statusCode=200)])
+    feed = dict(event='feed.fetch', outcome='failed', consecutiveFailures=3)
+    entry = dict(event='entry.prefetch', outcome='failed')
+    send(
+        'collector',
+        [
+            dict(feed, feedId='one'),
+            dict(feed, feedId='two'),
+            dict(feed, feedId='three', consecutiveFailures=2),
+        ]
+        + [entry] * 6
+        + [dict(entry, outcome='success')] * 3,
+    )
+    assert read('info-entry-failures') == []
+    send(
+        'collector',
+        [dict(event='feed.fetch', feedId='two', outcome='success'), dict(entry, outcome='success')],
+    )
+    send(
+        'vps-nginx',
+        [dict(server_name='info.local', status=s) for s in ['502', '504', '502', '502', '504', '500']]
+        + [dict(server_name='other.local', status='502')],
+    )
+    assert read('info-api-errors') == [({}, 5)]
+    assert read('info-api-latency') == [({}, 2500)]
+    assert read('info-collector-idle') == [({}, 4)]
+    assert read('info-entry-failures') == [({}, 60)]
+    assert {m['feed']: v for m, v in read('info-feed-failures')} == {'one': 3, 'two': 0, 'three': 2}
+    assert {m['host']: v for m, v in read('nginx-gateway-errors')} == {'info.local': 5, 'other.local': 1}
+
+
 if __name__ == "__main__":
     image = next(s.split("image: ")[1] for s in (ROOT / "compose.yml").read_text().splitlines()
                  if "image: grafana/loki:" in s)
@@ -138,6 +204,7 @@ if __name__ == "__main__":
                 time.sleep(1)
         else:
             raise RuntimeError("Loki did not become ready")
+        check_alerts(base)
         check(base)
         print("Loki log panel checks passed")
     finally:

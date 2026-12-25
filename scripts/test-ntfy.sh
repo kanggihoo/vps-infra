@@ -66,8 +66,10 @@ CI_RESULT=success PUBLISH=failure DEPLOY=skipped ./scripts/notify-ntfy.sh
 CI=true DEPLOY=failure COMMIT_MESSAGE='' ./scripts/notify-ntfy.sh
 NTFY_TOKEN='' DEPLOY=success ./scripts/notify-ntfy.sh | grep -q '알림을 건너뛴다'
 NTFY_TOKEN=$NTFY_MAC_TOKEN DEPLOY=success ./scripts/notify-ntfy.sh 2>&1 | grep -q '알림 전송 실패'
-expect_status 200 "$NTFY_GRAFANA_TOKEN" 'vps-alerts?template=grafana' \
-  -H 'Content-Type: application/json' -d '{"title":"[FIRING:1] Local","message":"CPU high","status":"firing"}'
+expect_status 200 "$NTFY_GRAFANA_TOKEN" '' \
+  -H 'Content-Type: application/json' -d '{"topic":"vps-alerts","title":"🚨 [FIRING:1] Local","message":"CPU high","click":"https://example.invalid/d/monitor?viewPanel=7"}'
+expect_status 403 "$NTFY_GRAFANA_TOKEN" '' \
+  -H 'Content-Type: application/json' -d '{"topic":"vps-deploy","message":"blocked"}'
 
 read_topic() {
   curl -fsS --max-time 5 -H "Authorization: Bearer $NTFY_MAC_TOKEN" "$NTFY_URL/$1/json?poll=1"
@@ -83,8 +85,8 @@ read_topic vps-deploy | jq -se --arg run "$RUN_URL" '
   (.[2].message | contains("실패 단계: publish")) and
   (.[3].message | contains("실패 단계: deploy") and contains("수동 재배포"))
 ' >/dev/null
-read_topic vps-alerts | jq -se 'length == 1 and (.[0].message | contains("CPU high"))' >/dev/null
+read_topic vps-alerts | jq -se 'length == 1 and .[0].message == "CPU high" and (.[0].click | endswith("viewPanel=7"))' >/dev/null
 (unset ACTOR TARGET GITHUB_SHA RUN_URL COMMIT_URL
  DEPLOY=success ./scripts/notify-ntfy.sh)
 read_topic vps-deploy | jq -se 'length == 5' >/dev/null
-echo "ntfy: ACL, 배포 결과, Grafana 템플릿 확인 완료"
+echo "ntfy: ACL, 배포 결과, Grafana 패널 링크 확인 완료"

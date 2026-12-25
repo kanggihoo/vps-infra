@@ -164,8 +164,7 @@ nav button {
   color: var(--sub);
   font-weight: 600;
 }
-nav b,
-.notice b {
+nav b {
   font-size: 13px;
   margin-left: auto;
   font-weight: 400;
@@ -249,7 +248,7 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 4px;
 }
-.notice,
+.incidents,
 .warn {
   background: var(--dangerbg);
   border: 1px solid var(--border);
@@ -261,16 +260,40 @@ kbd {
   width: 100%;
   margin-bottom: 10px;
 }
-.notice:hover {
-  border-color: var(--danger);
+.incidents {
+  max-height: 45vh;
+  overflow-y: auto;
 }
-.notice span {
+.incidents strong,
+.incident,
+.incident a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.incident {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  padding-top: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.incident span,
+.incident p {
   color: var(--sub);
   font-size: 13px;
-  margin-left: 3px;
 }
-.notice svg:last-child {
-  transform: rotate(-90deg);
+.incident span { margin-left: 12px; }
+.incident a {
+  color: var(--text);
+  font-size: 13px;
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+.phase {
+  margin-right: 10px;
+  font-size: 13px;
 }
 .warn button {
   margin-left: auto;
@@ -449,13 +472,14 @@ code {
   h1 {
     font-size: 22px;
   }
-  .notice span,
   kbd {
     display: none;
   }
-  .notice {
-    padding: 11px 13px;
+  .incident {
+    align-items: flex-start;
+    flex-direction: column;
   }
+  .incident span { display: block; margin: 3px 0; }
   .row {
     grid-template-columns: 18px minmax(0, 1fr) auto 16px;
     gap: 4px 10px;

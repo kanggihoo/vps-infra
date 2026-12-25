@@ -1,7 +1,8 @@
 # ============================================================
 # Grafana 알림 설정 (ADR 0016)
 #
-# 알림은 세 부분으로 이뤄진다. 셋 다 이 파일이 원본이다.
+# Grafana 알림과 ntfy 메시지 형식은 이 파일에서 관리한다.
+#   templates      제목, 본문과 링크
 #   contactPoints  어디로 보내나 (ntfy)
 #   policies       어떻게 묶고 얼마나 자주 보내나
 #   groups         무엇을 감시하나 (알림 규칙)
@@ -16,6 +17,11 @@
 # ============================================================
 apiVersion: 1
 
+# 설정 파일에서 규칙을 빼도 기존 Grafana DB에는 남으므로 UID로 삭제한다.
+deleteRules:
+  - orgId: 1
+    uid: jenkins-queue-stuck
+
 # ------------------------------------------------------------
 # 보낼 곳
 # ------------------------------------------------------------
@@ -27,7 +33,16 @@ contactPoints:
       - uid: mattermost
         type: webhook
         settings:
-          url: http://ntfy/vps-alerts?template=grafana
+          # ntfy의 기본 Grafana 템플릿은 PanelURL을 click에 전달하지 않는다.
+          url: http://ntfy/
+          payload:
+            template: >-
+              {{ coll.Dict
+                "topic" "vps-alerts"
+                "title" (tmpl.Exec "vps.title" .)
+                "message" (tmpl.Exec "vps.body" .)
+                "click" (or (index (or .Alerts.Firing .Alerts) 0).PanelURL (index (or .Alerts.Firing .Alerts) 0).GeneratorURL)
+              | data.ToJSON }}
           httpMethod: POST
           authorization_scheme: Bearer
           authorization_credentials: $NTFY_GRAFANA_TOKEN
@@ -35,6 +50,23 @@ contactPoints:
 # ------------------------------------------------------------
 # 보내는 방식
 # ------------------------------------------------------------
+templates:
+  - orgId: 1
+    name: vps.ntfy
+    template: |
+      {{ define "vps.title" -}}
+      {{ if .Alerts.Firing }}🚨 [FIRING:{{ len .Alerts.Firing }}]{{ else }}✅ [RESOLVED]{{ end }} {{ .GroupLabels.alertname }}
+      {{- end }}
+      {{ define "vps.body" -}}
+      {{ if gt (len .Alerts) 6 }}발생 {{ len .Alerts.Firing }}건 · 해제 {{ len .Alerts.Resolved }}건 중 6건 표시
+      {{ end -}}
+      {{ range $i, $alert := .Alerts -}}
+      {{ if lt $i 6 -}}
+      {{ if eq .Status "firing" }}발생{{ else }}해제{{ end }} · {{ printf "%.120s" (or .Annotations.summary .Labels.rulename .Labels.alertname) }}
+      {{ end -}}
+      {{ end -}}
+      {{ end }}
+
 policies:
   - orgId: 1
     # 모든 알림을 위 contact point로 보낸다.
@@ -84,7 +116,9 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "{{ $labels.mountpoint }} is {{ printf \"%.0f\" $values.B.Value }}% full"
+          __dashboardUid__: "rYdddlPWk"
+          __panelId__: "154"
+          summary: "{{ if $values.B }}{{ $labels.mountpoint }} is {{ printf \"%.0f\" $values.B.Value }}% full{{ else }}Root filesystem usage unavailable{{ end }}"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -117,7 +151,9 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ printf \"%.0f\" $values.B.Value }} MiB of available memory"
+          __dashboardUid__: "rYdddlPWk"
+          __panelId__: "78"
+          summary: "{{ if $values.B }}{{ printf \"%.0f\" $values.B.Value }} MiB of available memory{{ else }}Available memory metric unavailable{{ end }}"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -151,7 +187,9 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{{ $labels.job }} failed its HTTP probe"
+          __dashboardUid__: "m0arCBf7k"
+          __panelId__: "17"
+          summary: "{{ if $labels.job }}{{ $labels.job }} failed its HTTP probe{{ else }}HTTP probe results unavailable{{ end }}"
         data:
           - refId: A
             datasourceUid: prometheus
@@ -184,6 +222,8 @@ groups:
         labels:
           severity: critical
         annotations:
+          __dashboardUid__: "m0arCBf7k"
+          __panelId__: "8"
           summary: "{{ $labels.name }} restarted at least 3 times in 15 minutes"
         data:
           - refId: A
@@ -216,6 +256,8 @@ groups:
         labels:
           severity: critical
         annotations:
+          __dashboardUid__: "m0arCBf7k"
+          __panelId__: "7"
           summary: "{{ $labels.name }} has been unhealthy for 2 minutes"
         data:
           - refId: A
@@ -248,6 +290,8 @@ groups:
         labels:
           severity: critical
         annotations:
+          __dashboardUid__: "m0arCBf7k"
+          __panelId__: "7"
           summary: "{{ $labels.name }} has been stopped, paused or stuck in created for 2 minutes"
         data:
           - refId: A
@@ -281,6 +325,8 @@ groups:
         labels:
           severity: critical
         annotations:
+          __dashboardUid__: "m0arCBf7k"
+          __panelId__: "9"
           summary: "{{ $labels.name }} was killed due to memory pressure"
         data:
           - refId: A
@@ -312,6 +358,8 @@ groups:
         labels:
           severity: critical
         annotations:
+          __dashboardUid__: "m0arCBf7k"
+          __panelId__: "16"
           summary: "The kernel killed a process on the VPS in the last 5 minutes"
         data:
           - refId: A
@@ -343,6 +391,8 @@ groups:
         labels:
           severity: warning
         annotations:
+          __dashboardUid__: "m0arCBf7k"
+          __panelId__: "15"
           summary: "{{ $labels.name }} has used over 85% of its memory limit for 2 minutes"
         data:
           - refId: A
@@ -380,6 +430,8 @@ groups:
         labels:
           severity: critical
         annotations:
+          __dashboardUid__: "m0arCBf7k"
+          __panelId__: "7"
           summary: "Docker metrics have not refreshed for over 90 seconds"
         data:
           - refId: A
@@ -401,3 +453,212 @@ groups:
               expression: B
               conditions:
                 - evaluator: { type: gt, params: [90] }
+
+      # Loki의 완료 로그만 집계한다. 요청이 드문 구간은 표본 수로 걸러낸다.
+      - uid: info-api-errors
+        title: VPS Info API 5xx
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          __dashboardUid__: "vps-info"
+          __panelId__: "7"
+          summary: "At least 5 API requests returned 5xx in 5 minutes"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum(count_over_time({compose_project="vps-info",compose_service="app"} |= `"event":"api.request"`
+                | json code="statusCode" | code >= 500 | __error__="" [5m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [4] }
+
+      - uid: info-api-latency
+        title: VPS Info API latency
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: "vps-info"
+          __panelId__: "8"
+          summary: "API p95 exceeded 2 seconds for 5 minutes (at least 20 requests per 10 minutes)"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                quantile_over_time(0.95, {compose_project="vps-info",compose_service="app"} |= `"event":"api.request"`
+                | json ms="durationMs" | unwrap ms | __error__="" [10m]) by ()
+                and (sum(count_over_time({compose_project="vps-info",compose_service="app"} |= `"event":"api.request"` | json ms="durationMs" | ms >= 0 | __error__="" [10m])) >= 20)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [2000] }
+
+      - uid: info-feed-failures
+        title: VPS Info repeated Feed failures
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: "vps-info"
+          __panelId__: "11"
+          summary: "{{ $labels.feed }} failed at least 3 times in a row (latest attempt within 2 hours)"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 7200, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                last_over_time({compose_project="vps-info",compose_service=~"collector|app"} |= `"event":"feed.fetch"`
+                | json feed="feedId", failures="consecutiveFailures", outcome="outcome"
+                | feed!="" | outcome=~"success|failed"
+                | label_format failures=`{{ if eq .outcome "success" }}0{{ else }}{{ .failures }}{{ end }}`
+                | unwrap failures | __error__="" [2h]) by (feed)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+
+      - uid: info-collector-idle
+        title: VPS Info Collector inactive
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: "vps-info"
+          __panelId__: "9"
+          summary: "No Feed attempts logged by Collector for 2 hours. Check scheduling and log delivery."
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 7200, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum(count_over_time({compose_project="vps-info",compose_service="collector"}
+                |= `"event":"feed.fetch"` [2h])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+
+      - uid: info-entry-failures
+        title: VPS Info Entry prefetch failures
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          __dashboardUid__: "vps-info"
+          __panelId__: "10"
+          summary: "More than half of Entry prefetches failed in 1 hour (at least 10 attempts)"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 3600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                100 * sum(count_over_time({compose_project="vps-info",compose_service=~"collector|app"} |= `"event":"entry.prefetch"` |= `"outcome":"failed"` [1h]))
+                / (sum(count_over_time({compose_project="vps-info",compose_service=~"collector|app"} |= `"event":"entry.prefetch"` [1h])) >= 10)
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [50] }
+
+      - uid: nginx-gateway-errors
+        title: NGINX gateway errors
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          __dashboardUid__: "T512JVH7z"
+          __panelId__: "2"
+          summary: "{{ $labels.host }} returned at least 5 gateway errors (502 or 504) in 5 minutes"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum by (host) (count_over_time({container="vps-nginx"}
+                | json host="server_name", code="status" | code=~"502|504" | __error__="" [5m]))
+          - refId: B
+            datasourceUid: __expr__
+            model: { refId: B, type: reduce, expression: A, reducer: last }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [4] }

@@ -5,7 +5,7 @@ description: vps-infra 배포, vps-info 검사·배포 결과와 Grafana 경보�
 tags: [ntfy, notifications, grafana]
 generated:
   by: agent:codex
-  at: 2026-12-25T01:02:37+09:00
+  at: 2026-12-25T22:51:10+09:00
 ---
 
 # 구성
@@ -22,7 +22,9 @@ generated:
 | mac | 네 토픽 구독·내역 조회 | `NTFY_MAC_TOKEN` |
 
 [배포](deploy.md) 성공은 보통 우선순위, 실패는 5로 전송한다. 본문의 첫 줄과 실패 단계, 실행자, 대상, 커밋 URL을 담고 클릭하면 Actions 실행으로 이동한다.
-[Grafana](observability.md)는 `http://ntfy/vps-alerts?template=grafana`로 경보와 복구를 알린다.
+[Grafana](observability.md)는 `http://ntfy/`에 JSON을 POST해 `vps-alerts`로 경보 발생과 해제를 알린다.
+기본 Grafana 템플릿은 패널 주소를 전달하지 않아 Grafana에서 제목과 본문, 클릭 주소를 만든다.
+Mac 앱이 구분할 수 있도록 제목에 `🚨 [FIRING:건수]` 또는 `✅ [RESOLVED]`를 붙인다. `click`은 묶음에 진행 중인 경보가 있으면 그중 첫 번째, 모두 해제됐으면 첫 번째 해제 기록에 연결된 패널 주소다. 패널이 없으면 규칙 주소를 사용한다. ntfy 본문 크기 제한을 넘지 않도록 한 묶음에 최대 6건, 요약은 건당 120자까지 표시한다. 현재 경보 전체는 알림 센터에서 확인한다.
 기존 Grafana 데이터가 있는 경우에도 같은 contact point UID를 갱신해 이전 URL을 교체한다. 규칙과 묶음 주기는 유지한다.
 
 # 읽기 전용 대시보드
@@ -31,12 +33,14 @@ generated:
 |---|---|---|
 | `GET /`, `GET /assets/*` | `notification:8080`의 정적 React 앱 | Tinyauth |
 | `GET /api/topics` | 이름, 표시명, 설명, 발행자 목록 | Tinyauth 또는 Mac 읽기 토큰 |
+| `GET /api/alerts` | Grafana Alertmanager가 현재 보고하는 경보 목록 | Tinyauth |
 | `GET /api/notifications` | 7일 내역 중 최근 1,000건, 원본 JSON 합계 4 MiB 이내에서 최신순으로 반환 | Tinyauth |
 | `GET /api/stream` | ntfy JSON Stream을 SSE로 중계 | Tinyauth |
 | `GET /v1/health` | ntfy 상태 확인. 그 외 `/v1/` 하위 경로는 nginx에서 404로 차단 | 공개 |
 | `POST /`, `PUT /`, `/<topic>/json`, `/<topic>/ws` 등 | 순정 ntfy | ntfy ACL |
 
-Go 서비스는 호스트에 포트를 열지 않는다. Grafana처럼 nginx가 덮어쓴 `Remote-User` 헤더를 신뢰하므로 `vps_proxy`에는 신뢰하는 서비스만 연결한다. 웹 세션은 토큰을 받지 않는다. Go는 서버 환경변수의 Mac 읽기 토큰으로만 ntfy를 호출하고 SQLite에 접근하지 않는다. 별도 DB나 관리용 Topic은 없다.
+Go 서비스는 호스트에 포트를 열지 않는다. Grafana처럼 nginx가 덮어쓴 `Remote-User` 헤더를 신뢰하므로 `vps_proxy`에는 신뢰하는 서비스만 연결한다. 웹 세션은 토큰을 받지 않는다. Go는 서버 환경변수의 Mac 읽기 토큰으로만 ntfy를 호출하고 SQLite에 접근하지 않는다.
+현재 경보는 `http://grafana:3000/api/alertmanager/grafana/api/v2/alerts`에서 읽는다. Go는 Tinyauth가 확인한 사용자 이름만 `Remote-User`로 전달한다. 쿠키와 ntfy 토큰은 전송하지 않는다. 패널 주소는 `GRAFANA_PUBLIC_URL`에 대시보드 UID와 패널 번호를 붙여 만든다. 별도 DB나 관리용 Topic은 없다.
 
 웹 화면은 스트림이 열리면 내역을 조회하고 ID로 중복을 제거한다. 조회 한도에 걸리면 서버가 `X-History-Truncated: true`를 보내고 화면에 일부 내역만 표시한다고 안내한다. ntfy의 7일 보관 기간은 그대로다.
 스트림 연결이 끊기면 브라우저가 다시 연결한다. 브라우저가 재시도를 중단하면 세션을 확인하고 1초부터 최대 30초 간격으로 다시 연결한다. 401 응답을 받으면 로그인 안내를 표시한다.
@@ -44,7 +48,10 @@ Go 서비스는 호스트에 포트를 열지 않는다. Grafana처럼 nginx가 
 nginx는 ntfy 요청의 메서드, 경로와 상태 코드를 기록한다. URL 쿼리와 인증 헤더는 access log에서 제외한다.
 배포 시 로그인 리다이렉트와 별도로 Docker 네트워크에서 `http://ntfy/v1/health`와 `http://notification:8080/healthz`의 응답을 확인한다. 이 검사만으로 토큰 권한이나 실제 전송 성공 여부를 알 수는 없다.
 
-제목을 누르면 본문, 시각, 태그와 원본 링크를 펼친다. 중요 알림은 장애 발생, 배포 실패, 우선순위 4 이상 등의 과거 이벤트를 모은다. 복구가 와도 이전 장애 기록은 남는다.
+제목을 누르면 본문, 시각, 태그와 원본 링크를 펼친다. 중요 알림은 장애 발생, 배포 실패, 우선순위 4 이상 등의 과거 이벤트를 모은다. 경보가 해제돼도 발생 기록은 남는다. 경보 해제 필터는 묶음 전체가 해제된 메시지를 모은다. 한 묶음에서 일부만 해제됐으면 본문에서 대상별 상태를 확인한다.
+
+전체 알림과 중요 알림, 인프라 토픽 상단에 현재 경보가 표시된다. 화면을 보고 있는 동안 1분마다, 새 Grafana 메시지가 도착하거나 화면으로 돌아올 때 다시 확인한다. 알림이 일시 중지된 경보도 구분해 표시한다.
+Grafana 조회에 실패하면 확인할 수 없다고 표시하며 기존 ntfy 기록은 계속 읽을 수 있다. 조회 기간이 지나 조건에서 벗어난 경우도 경보가 해제될 수 있으므로 서비스 복구 여부는 해당 패널에서 확인한다.
 
 # 토픽 변경
 

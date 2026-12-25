@@ -11,6 +11,18 @@ config = yaml.safe_load((ROOT / "grafana/provisioning/alerting/alerting.yaml").r
 rules = {rule["uid"]: rule for group in config["groups"] for rule in group["rules"]}
 
 
+# Grafana는 존재하지 않는 패널도 링크로 저장하므로 저장소의 실제 UID와 대조한다.
+panels = {}
+for path in (ROOT / "grafana/dashboards").glob("*/*.json"):
+    dashboard = json.loads(path.read_text())
+    panels[dashboard["uid"]] = {p["id"] for p in dashboard["panels"]}
+for uid, rule in rules.items():
+    info = rule["annotations"]
+    assert int(info["__panelId__"]) in panels[info["__dashboardUid__"]], uid
+assert {"orgId": 1, "uid": "jenkins-queue-stuck"} in config["deleteRules"]
+assert "jenkins-queue-stuck" not in rules
+
+
 def check(uid, expected):
     expr = rules[uid]["data"][0]["model"]["expr"]
     return {"expr": expr, "eval_time": "3m", "exp_samples": [
