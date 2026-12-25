@@ -3,7 +3,9 @@ type: Service
 title: whoami Health Target
 description: DNS, TLS, nginx 라우팅, Docker 네트워크를 검증하는 가벼운 HTTP 컨테이너.
 tags: [healthcheck, nginx, docker]
-timestamp: 2026-08-10T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-08-10T00:00:00+09:00
 ---
 
 # 개요

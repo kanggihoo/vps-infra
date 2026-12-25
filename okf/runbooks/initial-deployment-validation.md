@@ -3,7 +3,9 @@ type: Runbook
 title: 초기 배포 검증
 description: 첫 인프라 배포 성공 기준.
 tags: [validation, deployment, operations]
-timestamp: 2026-11-20T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-11-20T00:00:00+09:00
 ---
 
 # 실행 시점

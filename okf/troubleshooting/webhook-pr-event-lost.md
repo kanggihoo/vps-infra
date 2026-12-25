@@ -3,7 +3,9 @@ type: Troubleshooting
 title: PR 생성 webhook이 유실되어 PR이 Jenkins에 나타나지 않는다
 description: 2026-10-03 PR #3의 pull_request.opened webhook이 연결 단계에서 실패해 Jenkins에 PR이 생기지 않았다. 원인은 확정하지 못했고 주기 스캔으로 보완했다.
 tags: [jenkins, github, webhook, multibranch, troubleshooting]
-timestamp: 2026-10-03T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-10-03T00:00:00+09:00
 ---
 
 > [ADR 0018](../../docs/adr/0018-vps-info-pr-ci-on-github-actions.md) 이후 vps-info PR 검증은 GitHub Actions가 하므로 `pull_request` webhook을 쓰지 않는다.

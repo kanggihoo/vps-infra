@@ -1,5 +1,8 @@
 # 변경 기록
 
+## 2026-12-25
+* OKF 문서 형식을 v0.3으로 올렸다. 기존 변경 시각을 `generated.at`에 보존하고 [인프라 리뷰](/architecture/infra-review-2026-09-11.md)의 출처 9개를 `sources`로 옮겼다.
+
 ## 2026-12-20
 * [vps-info](/services/vps-info.md) PR 검사와 배포용 ntfy 토픽을 분리하고 전용 발행 계정을 추가했다.
 * [알림 센터](/services/ntfy.md)에 읽기 전용 Go API와 React 수신함을 추가했다. Swift 앱과 ACL이 같은 토픽 목록을 사용한다.

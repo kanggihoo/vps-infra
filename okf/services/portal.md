@@ -3,7 +3,9 @@ type: Service
 title: 공용 인프라 포털
 description: 현재 구현된 public service 링크와 curated skill markdown library를 제공하는 React+Go 기반 포털.
 tags: [portal, react, go, nginx, skills, tailwind, shadcn]
-timestamp: 2026-07-03T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-07-03T00:00:00+09:00
 ---
 
 # 개요

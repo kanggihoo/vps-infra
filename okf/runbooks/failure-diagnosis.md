@@ -3,7 +3,9 @@ type: Runbook
 title: 장애 진단
 description: DNS, firewall, nginx, Compose, container 문제를 순서대로 진단하는 절차.
 tags: [operations, troubleshooting, deployment]
-timestamp: 2026-11-20T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-11-20T00:00:00+09:00
 ---
 
 # 순서

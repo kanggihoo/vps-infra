@@ -3,7 +3,28 @@ type: Review
 title: Jenkins·nginx 보안 및 운영 리뷰 2026-09-11
 description: 저장소 설정과 ADR을 비교한 정적 리뷰, 운영 확인이 필요한 사항과 개인 VPS 개선 우선순위.
 tags: [review, security, jenkins, nginx, operations]
-timestamp: 2026-09-11T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-09-11T00:00:00+09:00
+sources:
+  - resource: "https://docs.docker.com/reference/cli/docker/compose/up/"
+    title: "Docker Compose up"
+  - resource: "https://nginx.org/en/docs/control.html"
+    title: "nginx 설정 재로딩"
+  - resource: "https://eff-certbot.readthedocs.io/en/stable/using.html#renewing-certificates"
+    title: "Certbot 갱신 hook"
+  - resource: "https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.9"
+    title: "RFC 9111 public 캐시"
+  - resource: "https://docs.docker.com/engine/security/"
+    title: "Docker Engine 보안"
+  - resource: "https://www.jenkins.io/doc/book/security/controller-isolation/"
+    title: "Jenkins controller 격리"
+  - resource: "https://docs.docker.com/build/builders/drivers/docker-container/"
+    title: "BuildKit docker-container driver 자원 제한"
+  - resource: "https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve"
+    title: "nginx upstream resolve"
+  - resource: "https://www.jenkins.io/doc/book/system-administration/reverse-proxy-configuration-with-jenkins/reverse-proxy-configuration-nginx/"
+    title: "Jenkins nginx 공식 예제"
 ---
 
 # 범위와 판단 기준
@@ -184,15 +205,3 @@ ADR 0004의 Actions 중지 설명도 ADR 0001의 검증 전용 전환과 구분�
 - [배포](/services/deploy.md)
 - [nginx](/services/nginx.md)
 - [인수 절차](/runbooks/local-first-handover.md)
-
-# Citations
-
-- [Docker Compose up](https://docs.docker.com/reference/cli/docker/compose/up/)
-- [nginx 설정 재로딩](https://nginx.org/en/docs/control.html)
-- [Certbot 갱신 hook](https://eff-certbot.readthedocs.io/en/stable/using.html#renewing-certificates)
-- [RFC 9111 public 캐시](https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.9)
-- [Docker Engine 보안](https://docs.docker.com/engine/security/)
-- [Jenkins controller 격리](https://www.jenkins.io/doc/book/security/controller-isolation/)
-- [BuildKit docker-container driver 자원 제한](https://docs.docker.com/build/builders/drivers/docker-container/)
-- [nginx upstream resolve](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve)
-- [Jenkins nginx 공식 예제](https://www.jenkins.io/doc/book/system-administration/reverse-proxy-configuration-with-jenkins/reverse-proxy-configuration-nginx/)
