@@ -1,15 +1,35 @@
 name: CI
-on: workflow_call
+on:
+  workflow_call:
+    outputs:
+      docs_only:
+        value: ${{ jobs.validate.outputs.docs_only }}
 permissions:
   contents: read
 
 jobs:
   validate:
+    outputs:
+      docs_only: ${{ steps.changes.outputs.docs_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # push 범위는 VPS에 문서 변경 여부를 물을 때만 쓴다. 최종 판정은 VPS의 누적 diff다.
+      - name: Check for a documentation-only push
+        id: changes
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if target=$(./scripts/select-target.sh "$BEFORE" "$GITHUB_SHA") && [[ "$target" == none ]]; then
+            echo 'docs_only=true' >> "$GITHUB_OUTPUT"
+          fi
 
       # compose는 변수가 없으면 config 단계에서 경고/실패하므로 예시 값을 넣는다.
       # 검증 대상은 문법이지 값이 아니다.
@@ -47,7 +67,9 @@ jobs:
       # 빠른 루프(수초). 로직 버그를 push 시점에 잡는다.
       # seam 2는 스택 기동이 필요해 CI에 두지 않는다(로컬에서 실행).
       - name: Run seam 1 (deploy target selection)
-        run: ./scripts/test-select-target.sh
+        run: |
+          ./scripts/test-select-target.sh
+          ./scripts/test-docs-deploy.sh
 
       # deploy.sh의 .env 가드(live 계정·화이트리스트, 따옴표 없는 $)를 스택 없이 확인한다.
       - name: Verify Tailscale deployment and retry

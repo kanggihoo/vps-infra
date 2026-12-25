@@ -30,6 +30,7 @@ done
 [[ $(cat "$key") == test-only && $(cat "$hosts") == '[100.64.0.1]:2222 ssh-ed25519 fixture' ]]
 echo "$key" > "$record.keypath"
 printf '%s\n' "$SSH_LOG" > "$log"
+printf '%s' "${REMOTE_RESULT:-}"
 exit "$SSH_STATUS"
 SSH
 chmod +x "$work/ssh"
@@ -57,6 +58,12 @@ GITHUB_EVENT_NAME=workflow_dispatch TARGET=all check "all $DIGEST" 0
 GITHUB_EVENT_NAME=workflow_dispatch TARGET=portal DIGEST='' check 'portal reuse' 0
 USE_GHCR=false TARGET=observability check 'observability' 0
 DIGEST='' check '' 1
+TARGET=check-docs check '' 2
+TARGET=check-docs DIGEST='' GITHUB_EVENT_NAME=workflow_dispatch check '' 2
+TARGET=check-docs DIGEST='' REMOTE_RESULT=docs-only check check-docs 0 0 '' 'docs_only=true'
+TARGET=check-docs DIGEST='' REMOTE_RESULT=deploy-required check check-docs 0 0 '' 'docs_only=false'
+TARGET=check-docs DIGEST='' REMOTE_RESULT=unknown check check-docs 1
+TARGET=check-docs DIGEST='' REMOTE_RESULT=docs-only check check-docs 42 42
 DIGEST=invalid check '' 2
 TARGET='auto all' check '' 2
 VPS_HOST=192.0.2.1 check '' 1
@@ -64,6 +71,8 @@ VPS_HOST=100.128.0.1 check '' 1
 VPS_HOST=100.64.0.256 check '' 1
 
 timeout='ssh: connect to host 100.64.0.1 port 2222: Connection timed out'
+TARGET=check-docs DIGEST='' check check-docs 0 255 "$timeout" 'retry=true'
+GITHUB_JOB=deploy_retry TARGET=check-docs DIGEST='' REMOTE_RESULT=docs-only check check-docs 0 0 '' 'docs_only=true'
 check "auto $DIGEST" 0 255 "$timeout" 'retry=true'
 GITHUB_JOB=deploy_retry check "auto $DIGEST" 255 255 "$timeout"
 GITHUB_JOB=deploy_retry TARGET=portal DIGEST='' GITHUB_EVENT_NAME=workflow_dispatch check 'portal reuse' 0

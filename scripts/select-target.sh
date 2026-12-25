@@ -3,7 +3,7 @@
 #
 #   select-target.sh <before-rev> <after-rev>
 #
-# stdout  portal | observability | all
+# stdout  none | portal | observability | all
 # exit 0  판정 성공
 # exit 1  판정 불가 (변경 파일 목록을 얻을 수 없음)
 # exit 2  사용법 오류
@@ -24,22 +24,19 @@ fi
 before="$1"
 after="$2"
 
-# git이 실패하면(존재하지 않는 리비전 등) set -e로 죽지 않고 빈 문자열을 받는다.
-# 판정 불가와 진짜 빈 diff를 여기서 구별하지 않는 것은 의도적이다. 둘 다 판정 불가다.
-changed="$(git diff --name-only "$before" "$after" 2>/dev/null || true)"
-
-if [ -z "$changed" ]; then
+# 이동 전 경로도 검사한다. 예를 들어 Portal 파일을 docs/로 옮기면 서비스에서 삭제된다.
+if ! changed="$(git -c core.quotePath=false diff --no-renames --name-only "$before" "$after" --)" || [[ -z "$changed" ]]; then
   echo "[select-target] cannot determine changed files between '$before' and '$after'" >&2
   echo "[select-target] pass the target explicitly to override (e.g. deploy.sh all)" >&2
   exit 1
 fi
 
-# 한 디렉터리 안에서만 바뀌었을 때만 그 대상만 배포하고, 그 밖은 전체 배포.
-# grep -qv는 "매칭되지 않는 줄이 있는가"를 묻는다.
-# observability/는 별도 Compose project라 인프라 재적용 없이 따로 올린다(ADR 0016).
-if ! printf '%s\n' "$changed" | grep -qv '^portal/'; then
+# 루트 Markdown만 문서로 취급한다. portal/public/skills/*.md는 서비스 콘텐츠다.
+if ! grep -qvE '^(docs/|okf/|[^/]+[.]md$)' <<<"$changed"; then
+  echo none
+elif ! grep -qv '^portal/' <<<"$changed"; then
   echo portal
-elif ! printf '%s\n' "$changed" | grep -qv '^observability/'; then
+elif ! grep -qv '^observability/' <<<"$changed"; then
   echo observability
 else
   echo all

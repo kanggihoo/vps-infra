@@ -16,8 +16,28 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  publish:
+  # 문서 push만 먼저 확인한다. 밀린 배포가 있으면 새 SHA로 이미지를 게시하고 auto로 배포한다.
+  check_docs:
     needs: ci
+    if: needs.ci.outputs.docs_only == 'true'
+    uses: ./.github/workflows/cd.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      target: check-docs
+    secrets: &deploy_secrets
+      VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+      TS_CLIENT_ID: ${{ secrets.TS_CLIENT_ID }}
+      TS_AUDIENCE: ${{ secrets.TS_AUDIENCE }}
+      TS_VPS_IPV4: ${{ secrets.TS_VPS_IPV4 }}
+
+  publish:
+    needs: [ci, check_docs]
+    if: >-
+      !cancelled() && needs.ci.result == 'success' &&
+      (needs.check_docs.result == 'skipped' ||
+       (needs.check_docs.result == 'success' && needs.check_docs.outputs.docs_only != 'true'))
     permissions:
       contents: read
       packages: write
@@ -25,6 +45,7 @@ jobs:
 
   deploy:
     needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     uses: ./.github/workflows/cd.yml
     permissions:
       contents: read
@@ -33,16 +54,14 @@ jobs:
       target: auto
       digest: ${{ needs.publish.outputs.digest }}
       use-ghcr: ${{ vars.PORTAL_GHCR_DEPLOY == 'true' }}
-    secrets:
-      VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
-      TS_CLIENT_ID: ${{ secrets.TS_CLIENT_ID }}
-      TS_AUDIENCE: ${{ secrets.TS_AUDIENCE }}
-      TS_VPS_IPV4: ${{ secrets.TS_VPS_IPV4 }}
+    secrets: *deploy_secrets
 
-  # 배포 결과를 ntfy로 알린다(ADR 0023). 취소된 실행은 알리지 않는다.
+  # 문서만 반영했거나 실행이 취소됐으면 ntfy 배포 알림을 보내지 않는다.
   notify:
-    needs: [ci, publish, deploy]
-    if: always() && !contains(needs.*.result, 'cancelled')
+    needs: [ci, check_docs, publish, deploy]
+    if: >-
+      always() && !contains(needs.*.result, 'cancelled') &&
+      needs.check_docs.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
