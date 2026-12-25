@@ -32,7 +32,7 @@ expect() {
   fi
 }
 
-# --- fixture: 커밋 4개 ---
+# --- fixture ---
 mkdir -p portal
 echo base > README.md
 git add -A && git commit -qm base
@@ -72,7 +72,46 @@ echo alloy-change-2 > observability/config.alloy
 git add -A && git commit -qm portal-and-observability
 portal_and_observability="$(git rev-parse HEAD)"
 
+mkdir -p docs/specs okf/services portal/public/skills
+echo change >> README.md
+echo guide > CONTRIBUTING.md
+echo note > docs/specs/배포.md
+echo screenshot > docs/specs/evidence.png
+echo note > okf/services/deploy.md
+git add -A && git commit -qm docs
+docs="$(git rev-parse HEAD)"
+
+echo content > portal/public/skills/example.md
+git add -A && git commit -qm portal-content
+content="$(git rev-parse HEAD)"
+
+git mv portal/public/skills/example.md docs/moved.md
+git commit -qm move-to-docs
+moved="$(git rev-parse HEAD)"
+
+echo another >> README.md
+echo change >> nginx/site.conf
+git add -A && git commit -qm docs-and-infra
+docs_and_infra="$(git rev-parse HEAD)"
+
+echo note > scripts.md
+git add -A && git commit -qm root-markdown
+root_markdown="$(git rev-parse HEAD)"
+
+mkdir -p scripts
+echo note > scripts/help.md
+git add -A && git commit -qm nested-markdown
+nested_markdown="$(git rev-parse HEAD)"
+
 # --- 검증 ---
+expect "문서와 증빙 파일만 바뀌면 none" none 0 "$portal_and_observability" "$docs"
+expect "루트 Markdown만 바뀌면 none" none 0 "$docs_and_infra" "$root_markdown"
+expect "Portal이 제공하는 Markdown은 portal" portal 0 "$docs" "$content"
+expect "서비스 파일을 docs로 옮기면 삭제도 감지한다" all 0 "$content" "$moved"
+expect "문서와 nginx 변경이 섞이면 all" all 0 "$moved" "$docs_and_infra"
+expect "직전 인프라 배포가 빠진 뒤 문서를 수정해도 all" all 0 "$moved" "$root_markdown"
+expect "scripts 아래 Markdown은 배포 대상" all 0 "$root_markdown" "$nested_markdown"
+
 expect "portal/ 아래만 바뀌면 portal" \
   portal 0 "$base" "$portal_only"
 

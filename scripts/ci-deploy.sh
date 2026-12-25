@@ -7,6 +7,7 @@
 #
 # <sha>     배포할 main 커밋(40자). checkout을 이 커밋으로 맞춘다. 롤백은 이전 main SHA를 넘긴다.
 # target    auto(기본) = 마지막 성공 배포부터의 누적 변경으로 판정(select-target.sh). 판정할 수 없으면 실패한다.
+#           check-docs = 이미지 게시 전에 문서만 바뀌었는지 확인하고, 해당하면 성공 SHA만 갱신한다.
 #           all|portal|observability = 판정을 건너뛰고 그 대상으로 배포한다(재배포, 롤백).
 #
 # 판정·배포·검사 로직은 select-target.sh, secrets.sh, deploy.sh, healthcheck.sh에 있고 여기는 순서만 정한다.
@@ -25,6 +26,7 @@ if [[ "$request" == *$'\n'* || ! "$sha" =~ ^[0-9a-f]{40}$ || -n "$extra" ]] ||
     exit 2
 fi
 case "$target" in
+    check-docs) [[ -z "$digest" ]] || exit 2 ;;
     auto | all | portal | observability) ;;
     *) echo "usage: ci-deploy.sh <40자 commit sha> [auto|all|portal|observability]" >&2; exit 2 ;;
 esac
@@ -46,13 +48,46 @@ if [[ -n "$digest" ]] &&
     echo "[ci-deploy] $sha 배포 프로토콜과 호환되지 않는다" >&2
     exit 1
 fi
+state_file=.deploy-state/last-successful-sha
+portal_state=.deploy-state/portal
+
+record_success() {
+    mkdir -p "$(dirname "$state_file")"
+    umask 077
+    printf '%s\n' "$sha" > "$state_file.tmp.$$"
+    mv "$state_file.tmp.$$" "$state_file"
+}
+
+# CI의 push 범위와 실제 배포 범위는 다를 수 있다. 같은 lock 안에서 마지막 성공 SHA를 확인한다.
+previous_sha="$(cat "$state_file" 2>/dev/null || true)"
+cumulative_target() {
+    if [[ "$previous_sha" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$previous_sha" "$sha" 2>/dev/null; then
+        ./scripts/select-target.sh "$previous_sha" "$sha"
+    else
+        echo "[ci-deploy] 이전 배포를 확인할 수 없어 전체를 배포한다" >&2
+        echo all
+    fi
+}
+
+# 게시 전 확인에서는 미배포 코드가 있으면 checkout과 성공 기록을 모두 그대로 둔다.
+if [[ "$target" == check-docs ]]; then
+    if [[ "$previous_sha" != "$sha" ]]; then
+        pending="$(cumulative_target)"
+        if [[ "$pending" != none ]]; then
+            echo deploy-required
+            exit 0
+        fi
+        git checkout --quiet --detach "$sha"
+        record_success
+    fi
+    echo docs-only
+    exit 0
+fi
+
 # reset --hard가 아니라 checkout이다. 운영 checkout에 손으로 고친 tracked 파일이 있으면 덮어쓰지 않고 멈춘다.
 git checkout --quiet --detach "$sha"
 echo "[ci-deploy] $(git log -1 --format='%h %s')"
 
-# 마지막 성공 배포부터 이번 SHA까지의 누적 변경을 본다. 상태가 없거나 이력이 끊기면 일부 변경을 놓치지 않도록 all을 고른다.
-state_file=.deploy-state/last-successful-sha
-portal_state=.deploy-state/portal
 applied_sha=
 applied_digest=
 if [[ -s "$portal_state" ]]; then
@@ -61,7 +96,6 @@ if [[ -s "$portal_state" ]]; then
 fi
 requested_target="$target"
 if [[ "$target" == auto ]]; then
-    previous_sha="$(cat "$state_file" 2>/dev/null || true)"
     if [[ "$previous_sha" == "$sha" ]]; then
         if [[ -z "$digest" || "$digest" == reuse || ( "$sha" == "$applied_sha" && "$digest" == "$applied_digest" ) ]]; then
             echo "[ci-deploy] 이미 적용된 SHA다. healthcheck만 실행한다."
@@ -69,15 +103,17 @@ if [[ "$target" == auto ]]; then
             exit 0
         fi
         target=all
-    elif [[ "$previous_sha" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$previous_sha" "$sha" 2>/dev/null; then
-        target="$(./scripts/select-target.sh "$previous_sha" "$sha")"
     else
-        echo "[ci-deploy] 마지막 성공 배포 SHA가 없거나 이번 커밋의 조상이 아니다. 전체를 배포한다" >&2
-        target=all
+        target="$(cumulative_target)"
     fi
 fi
 echo "[ci-deploy] target: $target"
 echo "::notice title=배포 대상::$target"
+
+if [[ "$target" == none ]]; then
+    record_success
+    exit 0
+fi
 
 expected_portal_sha="$applied_sha"
 if [[ "$target" != observability ]]; then
@@ -124,8 +160,7 @@ if [[ "$target" != observability ]]; then
     mv "$portal_state.tmp.$$" "$portal_state"
 fi
 if [[ "$requested_target" == auto || "$target" == all ]]; then
-    printf '%s\n' "$sha" > "$state_file.tmp.$$"
-    mv "$state_file.tmp.$$" "$state_file"
+    record_success
 fi
 echo "[ci-deploy] done $sha ($target)"
 exit 0
