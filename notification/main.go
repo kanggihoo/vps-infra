@@ -21,9 +21,10 @@ import (
 )
 
 type api struct {
-	catalog         catalog
-	token, upstream string
-	client          *http.Client
+	catalog                catalog
+	token, upstream        string
+	grafana, grafanaPublic string
+	client                 *http.Client
 }
 
 type message struct {
@@ -69,6 +70,7 @@ func main() {
 		return
 	}
 	a := api{catalog: c, token: os.Getenv("NTFY_READ_TOKEN"), upstream: "http://ntfy",
+		grafana: "http://grafana:3000", grafanaPublic: os.Getenv("GRAFANA_PUBLIC_URL"),
 		client: newClient()}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
@@ -92,6 +94,7 @@ func (a api) router() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/topics", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, a.catalog) })
 	mux.HandleFunc("GET /api/notifications", a.history)
+	mux.HandleFunc("GET /api/alerts", a.alerts)
 	mux.HandleFunc("GET /api/stream", a.stream)
 	mux.HandleFunc("GET /assets/", func(w http.ResponseWriter, r *http.Request) {
 		// Vite emits only flat, content-hashed files here. Never serve a directory.
