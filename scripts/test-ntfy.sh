@@ -7,7 +7,7 @@ work=$(mktemp -d)
 project="ntfy-check-$$"
 stack=(docker compose --env-file .env.example -p "$project" -f "$work/compose.json")
 cleanup() {
-  if [[ -s "$work/compose.json" ]]; then "${stack[@]}" down --timeout 3 >/dev/null; fi
+  if [[ -s "$work/compose.json" ]]; then "${stack[@]}" down --timeout 3 >/dev/null || true; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -59,7 +59,7 @@ expect_status 403 "$NTFY_INFO_TOKEN" vps-alerts -d blocked
 
 export NTFY_TOKEN=$NTFY_INFRA_TOKEN ACTOR=local TARGET=auto GITHUB_SHA=abcdef123456
 export RUN_URL=https://example.invalid/run COMMIT_URL=https://example.invalid/commit
-export COMMIT_MESSAGE=$'따옴표 "test"\nsecond line'
+export COMMIT_MESSAGE=$'따옴표 "test"\r\nsecond line'
 DEPLOY=success ./scripts/notify-ntfy.sh
 CI_RESULT=failure DEPLOY=skipped ./scripts/notify-ntfy.sh
 CI_RESULT=success PUBLISH=failure DEPLOY=skipped ./scripts/notify-ntfy.sh
@@ -77,11 +77,14 @@ read_topic vps-info-ci,vps-info-deploy | jq -se '
 ' >/dev/null
 read_topic vps-deploy | jq -se --arg run "$RUN_URL" '
   length == 4 and all(.[]; .click == $run and .topic == "vps-deploy") and
-  (.[0].message | contains("따옴표 \"test\"") and (contains("second line") | not)) and
+  (.[0].message | contains("따옴표 \"test\"") and (contains("\r") | not) and (contains("second line") | not)) and
   (map(.priority // 3) == [3,5,5,5]) and
   (.[1].message | contains("실패 단계: ci")) and
   (.[2].message | contains("실패 단계: publish")) and
   (.[3].message | contains("실패 단계: deploy") and contains("수동 재배포"))
 ' >/dev/null
 read_topic vps-alerts | jq -se 'length == 1 and (.[0].message | contains("CPU high"))' >/dev/null
+(unset ACTOR TARGET GITHUB_SHA RUN_URL COMMIT_URL
+ DEPLOY=success ./scripts/notify-ntfy.sh)
+read_topic vps-deploy | jq -se 'length == 5' >/dev/null
 echo "ntfy: ACL, 배포 결과, Grafana 템플릿 확인 완료"

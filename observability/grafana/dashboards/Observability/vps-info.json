@@ -499,7 +499,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "API requests by status",
-      "description": "Completed API requests per interval. Health checks, probes and static files are excluded.",
+      "description": "Completed API requests per interval. Successful health checks, successful probes and static files are excluded.",
       "gridPos": {
         "x": 0,
         "y": 4,
@@ -535,8 +535,8 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byName",
-              "options": "200"
+              "id": "byRegexp",
+              "options": "^2[0-9]{2}$"
             },
             "properties": [
               {
@@ -550,8 +550,8 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "400"
+              "id": "byRegexp",
+              "options": "^4[0-9]{2}$"
             },
             "properties": [
               {
@@ -565,23 +565,8 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "500"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "502"
+              "id": "byRegexp",
+              "options": "^5[0-9]{2}$"
             },
             "properties": [
               {
@@ -878,7 +863,7 @@
       "id": 11,
       "type": "logs",
       "title": "Errors and warnings",
-      "description": "Latest application warnings, errors and 5xx responses. This is a log, not a count of distinct incidents. Expand a row and select View trace to inspect its spans.",
+      "description": "Latest application warnings, errors and 5xx responses. One incident can produce several log lines. Expand a row and select View trace to inspect its spans.",
       "gridPos": {
         "x": 0,
         "y": 20,
@@ -896,7 +881,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{compose_project=\"vps-info\",compose_service=~\"app|collector|llm\"} | json trace_id=\"trace_id\", elapsed=\"durationMs\", feed=\"feedId\", entry=\"entryId\", outcome=\"outcome\", code=\"statusCode\", route=\"route\", verb=\"method\", reason=\"reason\", added=\"inserted\", action=\"event\", body=\"msg\", severity=\"level\" | __error__=\"\" | severity=~\"error|fatal|warn\" or code=~\"5..\" | label_format detected_level=`{{ if .code }}error{{ else }}{{ .severity }}{{ end }}` | line_format `{{.compose_service}}  {{if .route}}HTTP {{.code}}{{else}}{{.body}}{{end}}{{if .feed}} · {{.feed}}{{end}}{{if .entry}} · #{{.entry}}{{end}}{{if .reason}} · {{.reason}}{{end}}{{if .route}} · {{.verb}} {{.route}}{{end}}` | keep compose_service, detected_level, trace_id | drop trace_id=\"\"",
+          "expr": "{compose_project=\"vps-info\",compose_service=~\"app|collector|llm|migrate\"} | json trace_id=\"trace_id\", elapsed=\"durationMs\", feed=\"feedId\", entry=\"entryId\", outcome=\"outcome\", code=\"statusCode\", route=\"route\", verb=\"method\", reason=\"reason\", added=\"inserted\", action=\"event\", body=\"msg\", severity=\"level\", err_type=\"err.type\", err_msg=\"err.message\", legacy_err=\"error\" | drop __error__, __error_details__ | regexp `(?i)^(?P<crash>panic:|fatal( error)?:|[a-z]*error(:| \\[)|ERR_[A-Z_]+|uncaught|failed running | *throw er;| *unhandled .error. event)` | label_format detected_level=`{{ if eq .severity \"fatal\" }}fatal{{ else if hasPrefix \"5\" (or .code \"\") }}error{{ else if .severity }}{{ .severity }}{{ else if .crash }}error{{ else }}{{ .detected_level }}{{ end }}` | detected_level=~\"error|fatal|warn|warning|critical|panic\" | line_format `{{.compose_service}}  {{if .route}}HTTP {{.code}}{{else if .body}}{{.body}}{{else}}{{__line__}}{{end}}{{if .feed}} · {{.feed}}{{end}}{{if .entry}} · #{{.entry}}{{end}}{{if .reason}} · {{.reason}}{{end}}{{if .err_type}} · {{.err_type}}{{end}}{{if and .err_msg (ne .err_msg .body)}} · {{.err_msg}}{{else if and .legacy_err (ne .legacy_err .body)}} · {{.legacy_err}}{{end}}{{if .route}} · {{.verb}} {{.route}}{{end}}` | keep compose_service, detected_level, trace_id | drop trace_id=\"\"",
           "legendFormat": "",
           "editorMode": "code",
           "queryType": "range",
@@ -980,7 +965,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{compose_project=\"vps-info\",compose_service=~\"collector|app\"} |~ `\"event\":\"(feed[.]fetch|entry[.]prefetch)\"` | json trace_id=\"trace_id\", elapsed=\"durationMs\", feed=\"feedId\", entry=\"entryId\", outcome=\"outcome\", code=\"statusCode\", route=\"route\", verb=\"method\", reason=\"reason\", added=\"inserted\", action=\"event\", body=\"msg\", severity=\"level\" | __error__=\"\" | line_format `{{if .entry}}Article{{else}}Feed{{end}}  ·  {{.feed}}{{if .entry}} #{{.entry}}{{end}}  ·  {{.outcome}}{{if .added}} · {{.added}} new{{end}}{{if .reason}} · {{.reason}}{{end}}  ·  {{printf \"%.0f\" (float64 .elapsed)}} ms` | keep compose_service, detected_level, trace_id | drop trace_id=\"\"",
+          "expr": "{compose_project=\"vps-info\",compose_service=~\"collector|app\"} |~ `\"event\":\"(feed[.]fetch|entry[.]prefetch)\"` | json trace_id=\"trace_id\", elapsed=\"durationMs\", feed=\"feedId\", entry=\"entryId\", outcome=\"outcome\", code=\"statusCode\", route=\"route\", verb=\"method\", reason=\"reason\", added=\"inserted\", action=\"event\", body=\"msg\", severity=\"level\", err_type=\"err.type\", err_msg=\"err.message\", legacy_err=\"error\" | __error__=\"\" | line_format `{{if .entry}}Article{{else}}Feed{{end}}  ·  {{.feed}}{{if .entry}} #{{.entry}}{{end}}  ·  {{.outcome}}{{if .added}} · {{.added}} new{{end}}{{if .reason}} · {{.reason}}{{end}}{{if .err_type}} · {{.err_type}}{{end}}{{if and .err_msg (ne .err_msg .body)}} · {{.err_msg}}{{else if and .legacy_err (ne .legacy_err .body)}} · {{.legacy_err}}{{end}}  ·  {{printf \"%.0f\" (float64 .elapsed)}} ms` | keep compose_service, detected_level, trace_id | drop trace_id=\"\"",
           "legendFormat": "",
           "editorMode": "code",
           "queryType": "range",

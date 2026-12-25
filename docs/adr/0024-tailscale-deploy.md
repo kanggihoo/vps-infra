@@ -28,5 +28,5 @@ main.yml / redeploy.yml → cd.yml → GitHub OIDC → tag:vps-infra-deploy
 
 # 결과
 
-두 저장소의 배포가 VPS의 사용자 systemd socket에 의존한다. 한쪽 배포를 되돌려도 공유 socket은 유지한다.
+두 저장소가 쓰는 사용자 systemd socket의 설치 스크립트와 유닛은 vps-infra의 `scripts/deploy-ssh/`에서 관리한다. 기존 서버에서 재설치할 필요가 없도록 `vps-info-ssh.socket` 이름을 유지한다. 한쪽 배포를 되돌려도 공유 socket은 유지한다.
 OIDC, 정책, host key, 수동 복구 절차는 [배포 문서](../../okf/services/deploy.md)에 둔다.

@@ -6,7 +6,7 @@
 //   메트릭  내장 exporter(unix, cadvisor, blackbox) + OTLP 메트릭         -> Prometheus
 //   로그    모든 컨테이너 stdout(Docker API)                          -> Loki
 //           OTLP 로그                                                 -> Loki
-//   트레이스 nginx(OTLP)                                               -> Tempo
+//   트레이스 nginx(gRPC), vps-info app·collector(HTTP)                  -> Tempo
 //
 // OTLP 메트릭·로그 경로는 Jenkins OTel plugin이 쓰던 것이다. Jenkins를 걷어낸 뒤(ADR 0021) 지금 보내는 곳은 없지만,
 // OTLP SDK를 붙이는 앱이 그대로 쓰도록 남겨 둔다.
@@ -131,6 +131,18 @@ prometheus.exporter.blackbox "probe" {
     module  = "http_2xx"
   }
 
+  target {
+    name    = "ntfy"
+    address = sys.env("PROBE_SCHEME") + "://ntfy." + sys.env("BASE_DOMAIN") + "/v1/health"
+    module  = "http_2xx"
+  }
+
+  target {
+    name    = "notification"
+    address = "http://notification:8080/healthz"
+    module  = "http_2xx"
+  }
+
   // grafana.<도메인>은 Tinyauth SSO 뒤에 있어 probe는 로그인으로 302를 받는다.
   // 인증 예외 경로를 두지 않고, Grafana 생존은 vps_proxy 안에서 직접 본다.
   target {
@@ -224,6 +236,21 @@ discovery.relabel "logs" {
     source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
     target_label  = "compose_service"
   }
+
+  // Compose 밖에서 실행한 컨테이너도 docker-state와 같은 이름으로 찾는다.
+  rule {
+    source_labels = ["compose_project"]
+    regex         = "^$"
+    replacement   = "standalone"
+    target_label  = "compose_project"
+  }
+
+  rule {
+    source_labels = ["compose_service"]
+    regex         = "^$"
+    replacement   = "standalone"
+    target_label  = "compose_service"
+  }
 }
 
 // 위에서 고른 컨테이너의 stdout·stderr를 읽는다.
@@ -256,7 +283,7 @@ loki.write "loki" {
 
 // OTLP 수신. 같은 데이터를 두 방식으로 받을 수 있다.
 //   4317 gRPC  nginx otel 모듈(gRPC만 지원)
-//   4318 HTTP  지금 쓰는 곳은 없다. HTTP만 지원하는 SDK를 붙일 때 쓴다.
+//   4318 HTTP  vps-info app·collector의 OTLP Trace
 // 0.0.0.0으로 열어야 다른 컨테이너가 붙는다. 포트는 호스트에 publish하지 않는다(vps_proxy 안에서만).
 otelcol.receiver.otlp "in" {
   grpc {

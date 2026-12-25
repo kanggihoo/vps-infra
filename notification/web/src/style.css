@@ -421,7 +421,7 @@ code {
   }
   nav {
     gap: 2px;
-    justify-content: space-around;
+    justify-content: flex-start;
   }
   nav button {
     padding: 8px 6px;
