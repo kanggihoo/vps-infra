@@ -1,7 +1,7 @@
 {
   "uid": "vps-info",
   "title": "VPS Info",
-  "description": "API health, request latency, Feed runs, article fetches and distributed traces for vps-info.",
+  "description": "API health, request latency, Feed runs, Entry prefetches and distributed traces for vps-info.",
   "timezone": "browser",
   "editable": false,
   "refresh": "1m",
@@ -116,7 +116,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "min(probe_success{job=\"integrations/blackbox/vps-info\"}) or vector(-1)",
+          "expr": "min(probe_success{job=\"integrations/blackbox/vps-info\"} and (time() - timestamp(probe_success{job=\"integrations/blackbox/vps-info\"}) < 60)) or vector(-1)",
           "legendFormat": "",
           "editorMode": "code",
           "instant": true,
@@ -207,7 +207,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(vps_docker_status{instance=\"docker\",project=\"vps-info\",service=\"collector\"} == bool 1) or vector(-1)",
+          "expr": "max((vps_docker_status{instance=\"docker\",project=\"vps-info\",service=\"collector\"} == bool 1) and (time() - timestamp(vps_docker_status{instance=\"docker\",project=\"vps-info\",service=\"collector\"}) < 30) and on() (time() - vps_docker_collected_seconds < 60)) or vector(-1)",
           "legendFormat": "",
           "editorMode": "code",
           "instant": true,
@@ -361,7 +361,7 @@
       "id": 5,
       "type": "stat",
       "title": "",
-      "description": "Failed background article requests in the selected period. A later success does not erase a failure.",
+      "description": "Failed background Entry prefetches in the selected period. A later success does not erase a failure.",
       "gridPos": {
         "x": 16,
         "y": 0,
@@ -410,7 +410,7 @@
               }
             ]
           },
-          "displayName": "Article failures"
+          "displayName": "Entry prefetch failures"
         },
         "overrides": []
       },
@@ -496,13 +496,194 @@
       ]
     },
     {
+      "type": "status-history",
+      "title": "Status history",
+      "id": 15,
+      "description": "Red marks an interval with a failed API probe or a non-running Collector. Gaps mean no samples. Collector status only covers the process.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 18,
+        "h": 5
+      },
+      "options": {
+        "showValue": "never",
+        "rowHeight": 0.8,
+        "colWidth": 0.9,
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "interval": "1m",
+      "maxDataPoints": 180,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red",
+                  "text": "Down"
+                },
+                "1": {
+                  "color": "green",
+                  "text": "Up"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min_over_time(probe_success{job=\"integrations/blackbox/vps-info\"}[$__interval])",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": false,
+          "range": true,
+          "legendFormat": "API health",
+          "interval": "1m"
+        },
+        {
+          "refId": "B",
+          "expr": "min_over_time(max((vps_docker_status{instance=\"docker\",project=\"vps-info\",service=\"collector\"} == bool 1) and (time() - timestamp(vps_docker_status{instance=\"docker\",project=\"vps-info\",service=\"collector\"}) < 30) and on() (time() - vps_docker_collected_seconds < 60))[$__interval:15s])",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": false,
+          "range": true,
+          "legendFormat": "Collector",
+          "interval": "1m"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Availability",
+      "id": 16,
+      "description": "Percentage of successful checks in the selected period. Missing samples are excluded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "wideLayout": true,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 17
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * avg_over_time(probe_success{job=\"integrations/blackbox/vps-info\"}[$__range])",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "legendFormat": "API health"
+        },
+        {
+          "refId": "B",
+          "expr": "100 * avg_over_time(max((vps_docker_status{instance=\"docker\",project=\"vps-info\",service=\"collector\"} == bool 1) and (time() - timestamp(vps_docker_status{instance=\"docker\",project=\"vps-info\",service=\"collector\"}) < 30) and on() (time() - vps_docker_collected_seconds < 60))[$__range:15s])",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "legendFormat": "Collector"
+        }
+      ]
+    },
+    {
       "id": 7,
       "type": "timeseries",
       "title": "API requests by status",
       "description": "Completed API requests per interval. Successful health checks, successful probes and static files are excluded.",
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 9,
         "w": 12,
         "h": 8
       },
@@ -612,7 +793,7 @@
       "description": "95th percentile of API duration per interval. Gaps indicate no requests.",
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 9,
         "w": 12,
         "h": 8
       },
@@ -676,7 +857,7 @@
       "description": "Completed attempts per interval. Retries count separately. Skipped work is excluded.",
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -757,8 +938,19 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (outcome) (count_over_time({compose_project=\"vps-info\",compose_service=~\"collector|app\"} |= `\"event\":\"feed.fetch\"` | json outcome=\"outcome\" | __error__=\"\" [$__interval]))",
-          "legendFormat": "{{outcome}}",
+          "expr": "sum (count_over_time({compose_project=\"vps-info\",compose_service=~\"collector|app\"} |= `\"event\":\"feed.fetch\"` |= `\"outcome\":\"success\"` [$__interval])) or vector(0)",
+          "legendFormat": "success",
+          "editorMode": "code",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum (count_over_time({compose_project=\"vps-info\",compose_service=~\"collector|app\"} |= `\"event\":\"feed.fetch\"` |= `\"outcome\":\"failed\"` [$__interval])) or vector(0)",
+          "legendFormat": "failed",
           "editorMode": "code",
           "queryType": "range"
         }
@@ -767,11 +959,11 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Article fetches",
+      "title": "Entry prefetches",
       "description": "Completed attempts per interval. Retries count separately. Skipped work is excluded.",
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -852,8 +1044,19 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (outcome) (count_over_time({compose_project=\"vps-info\",compose_service=~\"collector|app\"} |= `\"event\":\"entry.prefetch\"` | json outcome=\"outcome\" | __error__=\"\" [$__interval]))",
-          "legendFormat": "{{outcome}}",
+          "expr": "sum (count_over_time({compose_project=\"vps-info\",compose_service=~\"collector|app\"} |= `\"event\":\"entry.prefetch\"` |= `\"outcome\":\"success\"` [$__interval])) or vector(0)",
+          "legendFormat": "success",
+          "editorMode": "code",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum (count_over_time({compose_project=\"vps-info\",compose_service=~\"collector|app\"} |= `\"event\":\"entry.prefetch\"` |= `\"outcome\":\"failed\"` [$__interval])) or vector(0)",
+          "legendFormat": "failed",
           "editorMode": "code",
           "queryType": "range"
         }
@@ -866,7 +1069,7 @@
       "description": "Latest application warnings, errors and 5xx responses. One incident can produce several log lines. Expand a row and select View trace to inspect its spans.",
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 25,
         "w": 24,
         "h": 7
       },
@@ -908,7 +1111,7 @@
       "description": "Latest 100 API responses with their route template and elapsed time. Expand a row and select View trace to inspect its spans.",
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 32,
         "w": 24,
         "h": 8
       },
@@ -947,10 +1150,10 @@
       "id": 13,
       "type": "logs",
       "title": "Recent collection attempts",
-      "description": "Latest 100 Feed runs and article fetches. # identifies an Entry. Expand a row and select View trace to inspect its spans.",
+      "description": "Latest 100 Feed runs and Entry prefetches. # identifies an Entry. Expand a row and select View trace to inspect its spans.",
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 40,
         "w": 24,
         "h": 8
       },
@@ -965,7 +1168,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{compose_project=\"vps-info\",compose_service=~\"collector|app\"} |~ `\"event\":\"(feed[.]fetch|entry[.]prefetch)\"` | json trace_id=\"trace_id\", elapsed=\"durationMs\", feed=\"feedId\", entry=\"entryId\", outcome=\"outcome\", code=\"statusCode\", route=\"route\", verb=\"method\", reason=\"reason\", added=\"inserted\", action=\"event\", body=\"msg\", severity=\"level\", err_type=\"err.type\", err_msg=\"err.message\", legacy_err=\"error\" | __error__=\"\" | line_format `{{if .entry}}Article{{else}}Feed{{end}}  ·  {{.feed}}{{if .entry}} #{{.entry}}{{end}}  ·  {{.outcome}}{{if .added}} · {{.added}} new{{end}}{{if .reason}} · {{.reason}}{{end}}{{if .err_type}} · {{.err_type}}{{end}}{{if and .err_msg (ne .err_msg .body)}} · {{.err_msg}}{{else if and .legacy_err (ne .legacy_err .body)}} · {{.legacy_err}}{{end}}  ·  {{printf \"%.0f\" (float64 .elapsed)}} ms` | keep compose_service, detected_level, trace_id | drop trace_id=\"\"",
+          "expr": "{compose_project=\"vps-info\",compose_service=~\"collector|app\"} |~ `\"event\":\"(feed[.]fetch|entry[.]prefetch)\"` | json trace_id=\"trace_id\", elapsed=\"durationMs\", feed=\"feedId\", entry=\"entryId\", outcome=\"outcome\", code=\"statusCode\", route=\"route\", verb=\"method\", reason=\"reason\", added=\"inserted\", action=\"event\", body=\"msg\", severity=\"level\", err_type=\"err.type\", err_msg=\"err.message\", legacy_err=\"error\" | __error__=\"\" | line_format `{{if .entry}}Entry{{else}}Feed{{end}}  ·  {{.feed}}{{if .entry}} #{{.entry}}{{end}}  ·  {{.outcome}}{{if .added}} · {{.added}} new{{end}}{{if .reason}} · {{.reason}}{{end}}{{if .err_type}} · {{.err_type}}{{end}}{{if and .err_msg (ne .err_msg .body)}} · {{.err_msg}}{{else if and .legacy_err (ne .legacy_err .body)}} · {{.legacy_err}}{{end}}  ·  {{printf \"%.0f\" (float64 .elapsed)}} ms` | keep compose_service, detected_level, trace_id | drop trace_id=\"\"",
           "legendFormat": "",
           "editorMode": "code",
           "queryType": "range",
@@ -992,7 +1195,7 @@
       "description": "Open a trace to compare API, PostgreSQL and upstream response times. Tempo retains 72 hours.",
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 48,
         "w": 24,
         "h": 9
       },

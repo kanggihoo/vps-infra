@@ -107,7 +107,13 @@ def check(base):
         if name == INFO:
             assert "limit reached" in text
             assert any("404" in line and tags["detected_level"] == "warn" for line, tags in rows.items())
+    for panel in (9, 10):
+        for target, maximum in [(0, 0), (1, 1)]:
+            results = query(base, INFO, panel, target=target)
+            assert len(results) == 1, results
+            assert max(float(v) for _, v in results[0]["values"]) == maximum, results
     attempts = str(query(base, INFO, 13))
+    assert "Entry" in attempts
     assert "read timeout" in attempts and "upstream-status" in attempts
     for search, count in [('"event":"api.request"', 3), (r"a\\b", 1), ("missing-search", 0)]:
         results = query(base, LOGS, 3, search)
