@@ -16,13 +16,15 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True).strip()
 
 
-def query(base, dashboard, panel_id, search=""):
+def query(base, dashboard, panel_id, search="", *, target=0, project="vps-info", view="Focused"):
     panels = json.loads((ROOT / "grafana/dashboards" / (dashboard + ".json")).read_text())["panels"]
-    query = next(p for p in panels if p["id"] == panel_id)["targets"][0]["expr"]
+    query = next(p for p in panels if p["id"] == panel_id)["targets"][target]["expr"]
     # Grafana의 textbox는 단일 문자열이다. percentencode는 따옴표·역슬래시도 인코딩한다.
     query = query.replace("${search:percentencode}", quote(search, safe=""))
-    for key, value in {"project": "vps-info", "container": ".+", "service": ".+",
-                       "view": "Focused", "level": "All", "__auto": "1m"}.items():
+    for key, value in {"project": project, "container": ".+", "service": ".+",
+                       "view": view, "level": "All", "__auto": "1m", "__interval": "1m",
+                       "label_name": "container", "label_value": "vps-nginx",
+                       "job": ".*", "instance": ".*", "cluster": ".*"}.items():
         query = query.replace("$" + key, value)
     params = urlencode({"query": query, "since": "2m", "step": 5})
     try:
@@ -49,9 +51,25 @@ def check(base):
     values = [[str(now+i), line if isinstance(line, str) else json.dumps(line, separators=(",", ":"))]
               for i, line in enumerate(lines)]
     labels = dict(compose_project="vps-info", compose_service="app", container="vps-info-app-1")
-    body = json.dumps({"streams": [{"stream": labels, "values": values}]}).encode()
+    streams = [{"stream": labels, "values": values}]
+
+    def add(container, project, lines):
+        tags = dict(container=container, compose_project=project, compose_service=container.removeprefix("vps-"))
+        streams.append({"stream": tags, "values": [[str(now+i), line] for i, line in enumerate(lines)]})
+
+    add("vps-nginx", "vps-infra", [
+        json.dumps(dict(status=status, request_uri=uri, request_time=elapsed, server_name="example.test"))
+        for status, uri, elapsed in [("101", "/api/live/ws", "3800"), ("200", "/api/stream", "7200"),
+                                     ("200", "/api/test", "0.25")]
+    ])
+    body = json.dumps({"streams": streams}).encode()
     with urlopen(Request(base + "/loki/api/v1/push", body, {"Content-Type": "application/json"}), timeout=5):
         pass
+
+    for target in (0, 1):
+        latency = query(base, "Infra/nginx-logs", 16, target=target)
+        assert len(latency) == 1 and latency[0]["metric"]["host"] == "example.test", latency
+        assert {float(v) for _, v in latency[0]["values"]} == {0.25}, latency
 
     for name, panel in [(LOGS, 3), ("Infra/docker-cadvisor", 10), (INFO, 11)]:
         results = query(base, name, panel)
