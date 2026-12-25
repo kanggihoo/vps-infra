@@ -139,7 +139,7 @@ groups:
               conditions:
                 - evaluator: { type: lt, params: [500] } # B < 500
 
-      # 서브도메인 응답. config.alloy의 blackbox probe 대상(health, portal, auth, ntfy, notification, grafana, vps-info)마다
+      # 공개 경로와 관측 스택 내부의 HTTP 응답을 blackbox probe 대상마다
       # 따로 판정하고, 실패한 대상의 이름(job 라벨)이 메시지에 찍힌다.
       - uid: probe-failed
         title: HTTP probe failed
@@ -160,7 +160,7 @@ groups:
               refId: A
               instant: true
               # 1이면 성공, 0이면 실패(5초 안에 2xx가 오지 않음).
-              expr: probe_success
+              expr: probe_success and (time() - timestamp(probe_success) < 90)
           - refId: B
             datasourceUid: __expr__
             model: { refId: B, type: reduce, expression: A, reducer: last }

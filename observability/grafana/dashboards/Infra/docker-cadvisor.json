@@ -1499,7 +1499,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "min_over_time(probe_success{job=~\"integrations/blackbox/.+\"}[$__interval])",
+          "expr": "label_replace(min_over_time(probe_success{job=~\"integrations/blackbox/.+\"}[$__interval]), \"probe\", \"$1\", \"job\", \"integrations/blackbox/(.+)\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1507,17 +1507,8 @@
           "editorMode": "code",
           "instant": false,
           "range": true,
-          "legendFormat": "{{job}}",
+          "legendFormat": "{{probe}}",
           "interval": "1m"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^integrations/blackbox/",
-            "renamePattern": ""
-          }
         }
       ]
     },
@@ -1580,7 +1571,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * avg_over_time(probe_success{job=~\"integrations/blackbox/.+\"}[$__range])",
+          "expr": "label_replace(100 * avg_over_time(probe_success{job=~\"integrations/blackbox/.+\"}[$__range]), \"probe\", \"$1\", \"job\", \"integrations/blackbox/(.+)\")",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1588,15 +1579,46 @@
           "editorMode": "code",
           "instant": true,
           "range": false,
-          "legendFormat": "{{job}}"
+          "legendFormat": "{{probe}}",
+          "format": "table"
         }
       ],
       "transformations": [
         {
-          "id": "renameByRegex",
+          "id": "filterFieldsByName",
           "options": {
-            "regex": "^integrations/blackbox/",
-            "renamePattern": ""
+            "include": {
+              "names": [
+                "probe",
+                "Value"
+              ]
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "probe",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "rowsToFields",
+          "options": {
+            "mappings": [
+              {
+                "fieldName": "probe",
+                "handlerKey": "field.name"
+              },
+              {
+                "fieldName": "Value",
+                "handlerKey": "field.value"
+              }
+            ]
           }
         }
       ]

@@ -35,11 +35,15 @@ series = {
     'vps_docker_memory_bytes{instance="docker",name="unlimited"}': '100x12',
     'vps_docker_memory_limit_bytes{instance="docker",name="unlimited"}': '0x12',
     'node_vmstat_oom_kill': '0x10 1 1',
+    'probe_success{job="missing"}': '1',
+    'probe_success{job="down"}': '0x12',
+    'probe_success{job="healthy"}': '1x12',
 }
 tests = [
     check("docker-stopped", {'{name="blocked"}': 1, '{name="paused"}': 1, '{name="exited"}': 1,
                              '{instance="docker",name="api"}': 0, '{instance="docker",name="unlimited"}': 0}),
     check("docker-memory-limit", {'{name="api"}': 90}),
+    check("probe-failed", {'probe_success{job="down"}': 0, 'probe_success{job="healthy"}': 1}),
     check("host-oom", {'{}': 1}),
 ]
 cases = [{"interval": "15s", "input_series": [{"series": k, "values": v} for k, v in series.items()],

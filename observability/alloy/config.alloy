@@ -103,7 +103,7 @@ prometheus.exporter.cadvisor "docker" {
 // 공개 이름(health.<도메인> 등)으로 요청하지만 실제로는 nginx 컨테이너로 간다. 루트 compose.yml에서
 // nginx가 vps_proxy 네트워크에 이 이름들을 alias로 갖기 때문이다. 컨테이너는 VPS 공개 IP로 자기 자신에게
 // 붙지 못하므로(hairpin, 2026-10-08 확인) 이 방법으로 실제 인증서·SNI·nginx·백엔드를 한 번에 확인한다.
-// 대상을 늘리면 nginx alias에도 같은 이름을 추가한다.
+// nginx를 거치는 대상을 늘리면 nginx alias에도 같은 이름을 추가한다.
 prometheus.exporter.blackbox "probe" {
   // blackbox_exporter 설정(YAML을 한 줄로). http_2xx 모듈은 2xx 응답이면 성공으로 본다.
   //   timeout                5초 안에 응답이 없으면 실패
@@ -156,6 +156,31 @@ prometheus.exporter.blackbox "probe" {
   target {
     name    = "vps-info"
     address = "http://vps-info-app:8000/api/health"
+    module  = "http_2xx"
+  }
+
+  // 내부 서비스는 nginx나 컨테이너 내부의 셸 없이 같은 Docker 네트워크에서 검사한다.
+  target {
+    name    = "prometheus"
+    address = "http://prometheus:9090/-/ready"
+    module  = "http_2xx"
+  }
+
+  target {
+    name    = "loki"
+    address = "http://loki:3100/ready"
+    module  = "http_2xx"
+  }
+
+  target {
+    name    = "tempo"
+    address = "http://tempo:3200/ready"
+    module  = "http_2xx"
+  }
+
+  target {
+    name    = "alloy"
+    address = "http://127.0.0.1:12345/-/healthy"
     module  = "http_2xx"
   }
 }
