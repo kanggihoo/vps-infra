@@ -62,9 +62,31 @@ def check(base):
         for status, uri, elapsed in [("101", "/api/live/ws", "3800"), ("200", "/api/stream", "7200"),
                                      ("200", "/api/test", "0.25")]
     ])
+    add("vps-loki", "vps-observability", [
+        'level=error component=querier msg="error notifying scheduler about finished query" err=EOF',
+        'level=error message="closing iterator" error="context canceled"',
+        'level=error component=querier msg="error notifying scheduler about finished query" err="storage failure"',
+    ])
+    add("vps-prometheus", "vps-observability", [
+        'level=ERROR msg="error writing response" component=web url=/query_range err="write tcp: write: broken pipe"',
+        'level=ERROR msg="error writing response" component=web url=/write err="write tcp: write: broken pipe"',
+    ])
+    add("vps-tinyauth", "vps-infra", [
+        json.dumps(dict(level="info", message="Request", method="GET", path="/api/auth/nginx", status=200))
+    ])
     body = json.dumps({"streams": streams}).encode()
     with urlopen(Request(base + "/loki/api/v1/push", body, {"Content-Type": "application/json"}), timeout=5):
         pass
+
+    for name, panel in [(LOGS, 3), ("Infra/docker-cadvisor", 10)]:
+        focused = query(base, name, panel, project="vps-observability")
+        rows = [line for row in focused for _, line in row["values"]]
+        assert len(rows) == 2 and any("storage failure" in line for line in rows), rows
+    raw = query(base, LOGS, 3, project="vps-observability", view="Raw")
+    assert sum(len(row["values"]) for row in raw) == 5, raw
+    auth = query(base, LOGS, 3, project="vps-infra")
+    assert any(row["stream"]["detected_level"] == "info" and "GET /api/auth/nginx" in str(row)
+               for row in auth), auth
 
     for target in (0, 1):
         latency = query(base, "Infra/nginx-logs", 16, target=target)
