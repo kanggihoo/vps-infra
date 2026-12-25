@@ -5,7 +5,7 @@ description: VPS의 메트릭·로그·트레이스를 Alloy 하나로 모아 Gr
 tags: [observability, grafana, prometheus, loki, tempo, alloy, monitoring]
 generated:
   by: agent:codex
-  at: 2026-12-25T21:26:20+09:00
+  at: 2026-12-25T22:51:10+09:00
 ---
 
 # 개요
@@ -155,6 +155,18 @@ Alloy의 수집 경로와 로그 가공은 `observability/alloy/config.alloy` �
 | Host OOM kill | 최근 5분간 커널의 `node_vmstat_oom_kill` 증가 |
 | Container out of memory | cAdvisor OOM 이벤트가 최근 5분간 증가하거나 Docker가 OOM 종료로 표시 |
 | Docker metrics stale | 마지막 파일 갱신이 90초보다 오래된 상태가 1분 지속되거나 결과 없음 |
+| VPS Info API 5xx | 최근 5분간 HTTP 5xx 응답 5건 이상 |
+| VPS Info API latency | 10분간 요청 20건 이상이고 p95가 2초를 초과한 상태로 5분 지속 |
+| VPS Info repeated Feed failures | 최근 2시간 안에 실행된 Feed별 마지막 결과에서 연속 실패 3회 이상 |
+| VPS Info Collector inactive | 최근 2시간 동안 Collector의 Feed 수집 완료 로그가 없는 상태로 5분 지속 |
+| VPS Info Entry prefetch failures | 최근 1시간 동안 원문 미리 수집 10건 이상, 실패율 50% 초과 |
+| NGINX gateway errors | 호스트별로 최근 5분간 502와 504 응답이 합계 5건 이상 |
+
+[Alert rules](https://grafana.kkh-hub.tech/alerting/list)에서 1분마다 평가하는 규칙을 확인한다. 알림을 누르면 해당 시점의 패널이 열린다. `Alerts` 폴더에 별도 대시보드를 두지 않는다.
+Jenkins를 제거하기 전에 등록된 `jenkins-queue-stuck`은 `deleteRules`로 삭제한다. 설정 파일에서 규칙을 지우기만 하면 DB에는 남는다.
+
+앱과 NGINX 경보는 Loki 로그를 집계한다. Feed 수집이 성공하면 해당 Feed의 연속 실패는 0으로 본다. 마지막 시도 후 2시간이 지나도 집계에서 빠진다.
+Collector는 Feed 수집 성공과 실패를 모두 활동으로 센다. 수동 API 요청은 제외한다. 전체 Feed를 일시정지했거나 로그 전송이 끊겨도 활동이 없다고 감지할 수 있다. Docker 실행 상태와 관리 화면의 다음 수집 시각을 함께 확인한다.
 
 VPS 전체 다운은 외부 UptimeRobot이 `health.kkh-hub.tech`를 5분마다 확인한다(레포 밖 설정).
 
