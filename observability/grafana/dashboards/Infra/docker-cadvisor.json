@@ -350,7 +350,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / scalar(count(count by (cpu) (node_cpu_seconds_total{mode=\"idle\"}))) or vector(0)",
+          "expr": "100 * sum((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / scalar(count(count by (cpu) (node_cpu_seconds_total{mode=\"idle\"}))) or vector(0)",
           "legendFormat": "",
           "editorMode": "code",
           "format": "time_series",
@@ -413,7 +413,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum((sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"}) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / scalar(max(node_memory_MemTotal_bytes)) or vector(0)",
+          "expr": "100 * sum((sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"} and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / scalar(max(node_memory_MemTotal_bytes)) or vector(0)",
           "legendFormat": "",
           "editorMode": "code",
           "format": "time_series",
@@ -476,7 +476,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"})",
+          "expr": "max by (name) ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)))",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -489,7 +489,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (name) ((vps_docker_health{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) or (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} * 0 - 2))",
+          "expr": "max by (name) ((vps_docker_health{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) == 1)) or ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) * 0 - 2))",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -502,7 +502,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (name) ((time() - vps_docker_started_seconds{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) and (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1))",
+          "expr": "max by (name) ((time() - vps_docker_started_seconds{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) and ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) == 1))",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -528,7 +528,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * ((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1))",
+          "expr": "100 * ((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) == 1))",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -541,7 +541,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"}) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
+          "expr": "(sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"} and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) ((vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} and (time() - timestamp(vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"}) < 60)) == 1)",
           "legendFormat": "",
           "editorMode": "code",
           "format": "table",
@@ -927,7 +927,7 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "OOM events over 5 minutes",
+      "title": "Container OOM events over 5 minutes",
       "gridPos": {
         "x": 12,
         "y": 20,
@@ -988,12 +988,155 @@
       "description": "cAdvisor OOM events or a Docker OOM termination in the last five minutes."
     },
     {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Memory usage vs. limit",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "100 * ((sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"} and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)) / on(name) max by(name) (vps_docker_memory_limit_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"} > 0)",
+          "legendFormat": "{{name}}",
+          "editorMode": "code",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "width": 206
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisSoftMax": 100
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 85
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "description": "Working set as a percentage of the Docker memory limit. Unlimited containers are excluded. Warning above 85% for 2 minutes."
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Host OOM kills over 5 minutes",
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(increase(node_vmstat_oom_kill[5m]))",
+          "legendFormat": "Host OOM kills",
+          "editorMode": "code",
+          "format": "time_series",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "width": 206
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "description": "Kernel counter across the entire VPS. Project and container filters do not apply. Compare with restarts to investigate the affected service."
+    },
+    {
       "id": 10,
       "type": "logs",
       "title": "Errors and crashes",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 36,
         "w": 24,
         "h": 9
       },
@@ -1008,7 +1151,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{container=~\".+\",compose_project=~\"$project\",container=~\"$container\"} | json log_level=\"level\", body=\"msg\", api_status=\"statusCode\", legacy_status=\"res.statusCode\" | drop __error__, __error_details__ | regexp `(?i)^(?P<crash>panic:|fatal( error)?:|[a-z]*error(:| \\[)|ERR_[A-Z_]+|uncaught|failed running | *throw er;| *unhandled .error. event)` | label_format severity=`{{ if eq .log_level \"fatal\" }}Fatal{{ else if hasPrefix \"5\" (or .api_status .legacy_status \"\") }}Error{{ else if eq .log_level \"trace\" \"debug\" \"info\" \"warn\" \"error\" }}{{ title .log_level }}{{ else if .crash }}Error{{ else if eq .detected_level \"critical\" \"panic\" \"fatal\" }}Fatal{{ else if eq .detected_level \"warning\" }}Warn{{ else if eq .detected_level \"error\" \"warn\" \"info\" \"debug\" \"trace\" }}{{ title .detected_level }}{{ else }}Other{{ end }}` | drop log_level, crash | severity=~\"Error|Fatal\" | label_format routine=`{{ if or (eq .compose_service \"preview-receiver\") (and (eq .container \"vps-tempo\") (contains \"code = NotFound desc = no jobs found\" (__line__)) (or (contains \"caller=backendworker.go:\" (__line__)) (contains \"/tempopb.BackendScheduler/Next\" (__line__)))) (and (eq .container \"vps-grafana\") (contains \"context canceled\" (__line__))) (and (eq .container \"vps-loki\") (contains \"component=querier\" (__line__)) (contains \"code = Canceled desc = context canceled\" (__line__))) }}yes{{ else }}no{{ end }}` | routine=\"no\" | json event_time=\"time\", elapsed=\"durationMs\", req_id=\"reqId\", feed_id=\"feedId\", entry_id=\"entryId\", error_type=\"err.type\", error_message=\"err.message\", legacy_error=\"error\", tid=\"trace_id\", sid=\"span_id\", method=\"request_method\", path=\"request_uri\", host=\"http_host\", code=\"status\", duration=\"request_time\", request=\"req.url\", api_method=\"method\", api_route=\"route\", api_reason=\"reason\" | drop __error__, __error_details__ | logfmt note=\"msg\", reason=\"err\" | drop __error__, __error_details__ | label_format detected_level=`{{ if eq .severity \"Other\" }}unknown{{ else }}{{lower .severity}}{{ end }}`, trace_id=`{{ or .tid .trace_id }}`, span_id=`{{ or .sid .span_id }}` | line_format `{{.container}}  │  {{ if and .method .path }}{{ .method }} {{ .host }}{{ .path }} · {{ .code }} · {{ .duration }}s{{ else if .body }}{{ .body }}{{ if .feed_id }} · {{ .feed_id }}{{ end }}{{ if .entry_id }} · entry={{ .entry_id }}{{ end }}{{ if .req_id }} · req={{ .req_id }}{{ end }}{{ if .api_route }} · {{ .api_method }} {{ .api_route }}{{ else if .request }} · {{ .request }}{{ end }}{{ with or .api_status .legacy_status }} · {{ . }}{{ end }}{{ if .api_reason }} · {{ .api_reason }}{{ end }}{{ if .elapsed }} · {{ .elapsed }}ms{{ end }}{{ if .error_type }} · {{ .error_type }}{{ end }}{{ if and .error_message (ne .error_message .body) }} · {{ .error_message }}{{ else if and .legacy_error (ne .legacy_error .body) }} · {{ .legacy_error }}{{ end }}{{ else if .note }}{{ .note }}{{ if .reason }} · {{ .reason }}{{ end }}{{ else }}{{ __line__ }}{{ end }}` | keep container, detected_level, event_time, trace_id, span_id | drop trace_id=\"\", span_id=\"\", event_time=\"\"",
+          "expr": "{container=~\".+\",compose_project=~\"$project\",container=~\"$container\"} | json log_level=\"level\", body=\"msg\", auth_message=\"message\", api_status=\"statusCode\", legacy_status=\"res.statusCode\" | drop __error__, __error_details__ | regexp `(?i)^(?P<crash>panic:|fatal( error)?:|[a-z]*error(:| \\[)|ERR_[A-Z_]+|uncaught|failed running | *throw er;| *unhandled .error. event)` | label_format severity=`{{ if eq .log_level \"fatal\" }}Fatal{{ else if hasPrefix \"5\" (or .api_status .legacy_status \"\") }}Error{{ else if eq .log_level \"trace\" \"debug\" \"info\" \"warn\" \"error\" }}{{ title .log_level }}{{ else if .crash }}Error{{ else if eq .detected_level \"critical\" \"panic\" \"fatal\" }}Fatal{{ else if eq .detected_level \"warning\" }}Warn{{ else if eq .detected_level \"error\" \"warn\" \"info\" \"debug\" \"trace\" }}{{ title .detected_level }}{{ else }}Other{{ end }}` | drop log_level, crash | severity=~\"Error|Fatal\" | logfmt note=\"msg\", reason=\"err\", component=\"component\", operation=\"message\", cause=\"error\", endpoint=\"url\" | drop __error__, __error_details__ | label_format routine=`{{ if or (eq .compose_service \"preview-receiver\") (and (eq .container \"vps-loki\") (eq .component \"querier\") (eq .note \"error notifying scheduler about finished query\") (eq .reason \"EOF\")) (and (eq .container \"vps-loki\") (eq .operation \"closing iterator\") (eq .cause \"context canceled\")) (and (eq .container \"vps-prometheus\") (eq .component \"web\") (eq .endpoint \"/query_range\") (eq .note \"error writing response\") (hasSuffix \"write: broken pipe\" (or .reason \"\"))) (and (eq .container \"vps-tempo\") (contains \"code = NotFound desc = no jobs found\" (__line__)) (or (contains \"caller=backendworker.go:\" (__line__)) (contains \"/tempopb.BackendScheduler/Next\" (__line__)))) (and (eq .container \"vps-grafana\") (contains \"context canceled\" (__line__))) (and (eq .container \"vps-loki\") (contains \"component=querier\" (__line__)) (contains \"code = Canceled desc = context canceled\" (__line__))) }}yes{{ else }}no{{ end }}` | routine=\"no\" | json event_time=\"time\", elapsed=\"durationMs\", req_id=\"reqId\", feed_id=\"feedId\", entry_id=\"entryId\", error_type=\"err.type\", error_message=\"err.message\", legacy_error=\"error\", tid=\"trace_id\", sid=\"span_id\", method=\"request_method\", path=\"request_uri\", host=\"http_host\", code=\"status\", duration=\"request_time\", request=\"req.url\", api_method=\"method\", auth_path=\"path\", api_route=\"route\", api_reason=\"reason\" | drop __error__, __error_details__ | label_format detected_level=`{{ if eq .severity \"Other\" }}unknown{{ else }}{{lower .severity}}{{ end }}`, trace_id=`{{ or .tid .trace_id }}`, span_id=`{{ or .sid .span_id }}` | line_format `{{.container}}  │  {{ if and .method .path }}{{ .method }} {{ .host }}{{ .path }} · {{ .code }} · {{ .duration }}s{{ else if and (eq .container \"vps-tinyauth\") .auth_message }}{{ .auth_message }}{{ with .api_method }} · {{ . }}{{ end }}{{ with .auth_path }} {{ . }}{{ end }}{{ with .code }} · {{ . }}{{ end }}{{ else if .body }}{{ .body }}{{ if .feed_id }} · {{ .feed_id }}{{ end }}{{ if .entry_id }} · entry={{ .entry_id }}{{ end }}{{ if .req_id }} · req={{ .req_id }}{{ end }}{{ if .api_route }} · {{ .api_method }} {{ .api_route }}{{ else if .request }} · {{ .request }}{{ end }}{{ with or .api_status .legacy_status }} · {{ . }}{{ end }}{{ if .api_reason }} · {{ .api_reason }}{{ end }}{{ if .elapsed }} · {{ .elapsed }}ms{{ end }}{{ if .error_type }} · {{ .error_type }}{{ end }}{{ if and .error_message (ne .error_message .body) }} · {{ .error_message }}{{ else if and .legacy_error (ne .legacy_error .body) }} · {{ .legacy_error }}{{ end }}{{ else if .note }}{{ .note }}{{ if .reason }} · {{ .reason }}{{ end }}{{ else }}{{ __line__ }}{{ end }}` | keep container, detected_level, event_time, trace_id, span_id | drop trace_id=\"\", span_id=\"\", event_time=\"\"",
           "legendFormat": "",
           "editorMode": "code",
           "queryType": "range",
@@ -1038,7 +1181,7 @@
       "title": "CPU by container",
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 45,
         "w": 12,
         "h": 9
       },
@@ -1053,7 +1196,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * ((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1))",
+          "expr": "100 * ((sum by(name) (rate(container_cpu_usage_seconds_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_cpu_seconds_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1))",
           "legendFormat": "{{name}}",
           "editorMode": "code",
           "format": "time_series",
@@ -1101,7 +1244,7 @@
       "title": "Memory working set",
       "gridPos": {
         "x": 12,
-        "y": 37,
+        "y": 45,
         "w": 12,
         "h": 9
       },
@@ -1116,7 +1259,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"}) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
+          "expr": "(sum by(name) (container_memory_working_set_bytes{name!=\"\",name=~\"$container\"} and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (vps_docker_memory_bytes{instance=\"docker\",project=~\"$project\",name=~\"$container\"})) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
           "legendFormat": "{{name}}",
           "editorMode": "code",
           "format": "time_series",
@@ -1164,7 +1307,7 @@
       "title": "Network received",
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 54,
         "w": 12,
         "h": 9
       },
@@ -1179,7 +1322,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by(name) (rate(container_network_receive_bytes_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_rx_bytes_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
+          "expr": "(sum by(name) (rate(container_network_receive_bytes_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_rx_bytes_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
           "legendFormat": "{{name}}",
           "editorMode": "code",
           "format": "time_series",
@@ -1227,7 +1370,7 @@
       "title": "Network sent",
       "gridPos": {
         "x": 12,
-        "y": 46,
+        "y": 54,
         "w": 12,
         "h": 9
       },
@@ -1242,7 +1385,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum by(name) (rate(container_network_transmit_bytes_total{name!=\"\",name=~\"$container\"}[2m])) or sum by(name) (rate(vps_docker_tx_bytes_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
+          "expr": "(sum by(name) (rate(container_network_transmit_bytes_total{name!=\"\",name=~\"$container\"}[2m]) and on(name,instance,id) topk by(name) (1, container_last_seen{name!=\"\"} > time() - 90)) or sum by(name) (rate(vps_docker_tx_bytes_total{instance=\"docker\",project=~\"$project\",name=~\"$container\"}[2m]))) and on(name) (vps_docker_status{instance=\"docker\",project=~\"$project\",name=~\"$container\"} == 1)",
           "legendFormat": "{{name}}",
           "editorMode": "code",
           "format": "time_series",
@@ -1283,6 +1426,202 @@
         "overrides": []
       },
       "description": "Bytes sent per second, including internal traffic."
+    },
+    {
+      "type": "status-history",
+      "title": "HTTP probe history",
+      "id": 17,
+      "description": "All HTTP probes on this VPS, independent of Docker filters. Red marks an interval with at least one failed check. Gaps mean no samples.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 18,
+        "h": 13
+      },
+      "options": {
+        "showValue": "never",
+        "rowHeight": 0.8,
+        "colWidth": 0.9,
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "interval": "1m",
+      "maxDataPoints": 180,
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "color": "red",
+                  "text": "Down"
+                },
+                "1": {
+                  "color": "green",
+                  "text": "Up"
+                }
+              }
+            }
+          ],
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(min_over_time(probe_success{job=~\"integrations/blackbox/.+\"}[$__interval]), \"probe\", \"$1\", \"job\", \"integrations/blackbox/(.+)\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{probe}}",
+          "interval": "1m"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "HTTP probe availability",
+      "id": 18,
+      "description": "Percentage of successful checks in the selected period. Missing samples are excluded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 63,
+        "w": 6,
+        "h": 13
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "wideLayout": true,
+        "text": {
+          "titleSize": 13,
+          "valueSize": 17
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(100 * avg_over_time(probe_success{job=~\"integrations/blackbox/.+\"}[$__range]), \"probe\", \"$1\", \"job\", \"integrations/blackbox/(.+)\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{probe}}",
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "probe",
+                "Value"
+              ]
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "probe",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "rowsToFields",
+          "options": {
+            "mappings": [
+              {
+                "fieldName": "probe",
+                "handlerKey": "field.name"
+              },
+              {
+                "fieldName": "Value",
+                "handlerKey": "field.value"
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -18,6 +18,12 @@ def inspect(status="running", policy="unless-stopped"):
 
 
 class TestState(unittest.TestCase):
+    def test_memory_limit_is_in_bytes_and_zero_means_unlimited(self):
+        info = inspect()
+        for limit in (0, 512 * 1024**2):
+            info["HostConfig"]["Memory"] = limit
+            self.assertEqual(collect.describe(info)[1]["memory_limit_bytes"], limit)
+
     def test_last_check_uses_end_of_newest_check(self):
         info = inspect()
         info["State"]["Health"] = {"Status": "unhealthy", "Log": [

@@ -53,6 +53,7 @@ def describe(info):
     health = state.get("Health") or {}
     checks = health.get("Log") or []
     metrics = {
+        "memory_limit_bytes": info["HostConfig"].get("Memory", 0),
         "status": STATES.get(state["Status"], 0),
         "health": HEALTH.get(health.get("Status"), -1),
         "last_check_seconds": seconds(checks[-1]["End"]) if checks else 0,

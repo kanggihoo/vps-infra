@@ -81,6 +81,7 @@ services:
       TINYAUTH_OAUTH_PROVIDERS_GOOGLE_CLIENTID: ${TINYAUTH_OAUTH_PROVIDERS_GOOGLE_CLIENTID:-}
       TINYAUTH_OAUTH_PROVIDERS_GOOGLE_CLIENTSECRET: ${TINYAUTH_OAUTH_PROVIDERS_GOOGLE_CLIENTSECRET:-}
       TINYAUTH_ANALYTICS_ENABLED: "false"
+      TINYAUTH_LOG_JSON: "true"
     volumes:
       # 세션 DB(SQLite, /data/tinyauth.db). 재배포해도 24시간 세션이 유지된다.
       # 모든 세션을 즉시 끊으려면 이 볼륨을 지우고 다시 띄운다.

@@ -52,7 +52,7 @@
           "refId": "A"
         }
       ],
-      "title": "KPI's",
+      "title": "Overview",
       "type": "row"
     },
     {
@@ -221,7 +221,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
+        "w": 6,
         "x": 12,
         "y": 1
       },
@@ -287,8 +287,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 15,
+        "w": 6,
+        "x": 18,
         "y": 1
       },
       "id": 8,
@@ -325,77 +325,6 @@
         }
       ],
       "title": "Total Bytes Sent",
-      "type": "stat"
-    },
-    {
-      "datasource": {
-        "uid": "$datasource"
-      },
-      "description": "",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "mappings": [],
-          "max": 100,
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "purple",
-                "value": null
-              }
-            ]
-          },
-          "unit": "percent"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 6,
-        "x": 18,
-        "y": 1
-      },
-      "hideTimeOverride": true,
-      "id": 18,
-      "interval": "10m",
-      "maxDataPoints": 1,
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "last"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "text": {},
-        "textMode": "value",
-        "wideLayout": true
-      },
-      "pluginVersion": "11.1.0-71799",
-      "targets": [
-        {
-          "datasource": {
-            "uid": "$datasource"
-          },
-          "expr": "sum(count_over_time(({$label_name=~\"$label_value\", job=~\"$job\", instance=~\"$instance\", cluster=~\"$cluster\"} |= \"Googlebot\")[$__interval])) / (sum(count_over_time(({$label_name=~\"$label_value\", job=~\"$job\", instance=~\"$instance\", cluster=~\"$cluster\"} != \"Googlebot\")[$__interval])) / 100)",
-          "instant": true,
-          "legendFormat": "",
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "timeFrom": "1h",
-      "title": "% of requests by Googlebot",
       "type": "stat"
     },
     {
@@ -491,7 +420,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
+        "w": 6,
         "x": 12,
         "y": 5
       },
@@ -563,8 +492,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 15,
+        "w": 6,
+        "x": 18,
         "y": 5
       },
       "hideTimeOverride": true,
@@ -612,8 +541,8 @@
       "description": "",
       "gridPos": {
         "h": 11,
-        "w": 9,
-        "x": 15,
+        "w": 24,
+        "x": 0,
         "y": 9
       },
       "id": 11,
@@ -669,7 +598,7 @@
         "type": "loki",
         "uid": "$datasource"
       },
-      "description": "",
+      "description": "p95 and maximum by virtual host. Excludes protocol upgrades and notification streams.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -683,8 +612,8 @@
             "axisPlacement": "auto",
             "barAlignment": 0,
             "drawStyle": "line",
-            "fillOpacity": 100,
-            "gradientMode": "hue",
+            "fillOpacity": 8,
+            "gradientMode": "none",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -695,8 +624,7 @@
             "lineWidth": 1,
             "pointSize": 5,
             "scaleDistribution": {
-              "log": 2,
-              "type": "log"
+              "type": "linear"
             },
             "showPoints": "never",
             "spanNulls": false,
@@ -705,7 +633,7 @@
               "mode": "none"
             },
             "thresholdsStyle": {
-              "mode": "area"
+              "mode": "off"
             }
           },
           "mappings": [],
@@ -731,43 +659,31 @@
         "overrides": [
           {
             "matcher": {
-              "id": "byName",
-              "options": "95th percentile"
+              "id": "byRegexp",
+              "options": "^p95 · "
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "blue",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "fixedColor": "blue"
                 }
               }
             ]
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "max latency"
+              "id": "byRegexp",
+              "options": "^Max · "
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "super-light-blue",
-                  "mode": "fixed"
+                  "mode": "fixed",
+                  "fixedColor": "orange"
                 }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "max latency"
-            },
-            "properties": [
-              {
-                "id": "custom.fillOpacity",
-                "value": 30
               }
             ]
           }
@@ -799,8 +715,8 @@
           "datasource": {
             "uid": "$datasource"
           },
-          "expr": "quantile_over_time(0.95,{$label_name=~\"$label_value\", job=~\"$job\", instance=~\"$instance\", cluster=~\"$cluster\"} | json | unwrap request_time |  __error__=\"\"  [$__interval]) by (host)",
-          "legendFormat": "95th percentile",
+          "expr": "quantile_over_time(0.95,{$label_name=~\"$label_value\", job=~\"$job\", instance=~\"$instance\", cluster=~\"$cluster\"} | json host=\"server_name\", status=\"status\", uri=\"request_uri\", elapsed=\"request_time\" | status!=\"101\" | uri!=\"/api/stream\" | elapsed!=\"\" | unwrap elapsed | __error__=\"\" [$__interval]) by (host)",
+          "legendFormat": "p95 · {{host}}",
           "refId": "C"
         },
         {
@@ -808,13 +724,13 @@
             "uid": "$datasource"
           },
           "editorMode": "code",
-          "expr": "max by (host) (max_over_time({$label_name=~\"$label_value\", job=~\"$job\", instance=~\"$instance\", cluster=~\"$cluster\"} | json | unwrap request_time |  __error__=\"\"  [$__interval]))",
-          "legendFormat": "max latency",
+          "expr": "max by (host) (max_over_time({$label_name=~\"$label_value\", job=~\"$job\", instance=~\"$instance\", cluster=~\"$cluster\"} | json host=\"server_name\", status=\"status\", uri=\"request_uri\", elapsed=\"request_time\" | status!=\"101\" | uri!=\"/api/stream\" | elapsed!=\"\" | unwrap elapsed | __error__=\"\" [$__interval]))",
+          "legendFormat": "Max · {{host}}",
           "queryType": "range",
           "refId": "D"
         }
       ],
-      "title": "95th percentile of Request Time",
+      "title": "HTTP request time",
       "type": "timeseries"
     },
     {
@@ -1727,7 +1643,7 @@
           "text": "Loki",
           "value": "loki"
         },
-        "hide": 0,
+        "hide": 2,
         "includeAll": false,
         "label": "Data Source",
         "multi": false,
@@ -1765,7 +1681,8 @@
           "value": [
             "$__all"
           ]
-        }
+        },
+        "hide": 2
       },
       {
         "current": {
@@ -1778,7 +1695,7 @@
           "uid": "$datasource"
         },
         "definition": "label_names()",
-        "hide": 0,
+        "hide": 2,
         "includeAll": false,
         "label": "Label Name",
         "multi": false,
@@ -1810,7 +1727,7 @@
           "uid": "$datasource"
         },
         "definition": "label_values($label_name)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "Label Value",
         "multi": true,
@@ -1842,7 +1759,7 @@
           "uid": "$datasource"
         },
         "definition": "label_values({$label_name=~\"$label_value\", cluster=~\"$cluster\"}, job)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "Job",
         "multi": true,
@@ -1874,7 +1791,7 @@
           "uid": "$datasource"
         },
         "definition": "label_values({$label_name=~\"$label_value\", cluster=~\"$cluster\"}, instance)",
-        "hide": 0,
+        "hide": 2,
         "includeAll": true,
         "label": "Instance",
         "multi": true,
