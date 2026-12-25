@@ -3,7 +3,9 @@ type: Tooling
 title: Frontend Design Skills
 description: 이 repository의 portal과 frontend 작업을 위해 project scope로 설치된 Codex frontend design skill set.
 tags: [agents, frontend, design, codex, skills, tooling]
-timestamp: 2026-08-25T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-08-25T00:00:00+09:00
 ---
 
 # 개요

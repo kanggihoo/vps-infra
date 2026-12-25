@@ -3,7 +3,9 @@ type: ArchitectureProposal
 title: 공용 인프라 포털 MVP 아키텍처
 description: 현재 구현된 public service 링크와 curated skill markdown library를 제공하는 React+Go 기반 포털 MVP 구조.
 tags: [architecture, portal, dashboard, react, go, nginx, skills, tailwind, shadcn]
-timestamp: 2026-08-25T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-08-25T00:00:00+09:00
 ---
 
 # 상태

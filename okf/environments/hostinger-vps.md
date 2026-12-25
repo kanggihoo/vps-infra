@@ -3,7 +3,9 @@ type: Environment
 title: Hostinger VPS
 description: 현재 인프라가 배포될 VPS와 public 운영 메타데이터.
 tags: [hostinger, vps, environment, deployment]
-timestamp: 2026-11-20T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-11-20T00:00:00+09:00
 ---
 
 # 개요

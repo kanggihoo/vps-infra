@@ -3,7 +3,9 @@ type: Review
 title: A302 인프라 도입 후보 검토
 description: 종료된 S15P31A302(Fit Dining) 인프라와 12일 공개 운영 결과, GitLab CI/CD에서 이 VPS와 Jenkins 파이프라인에 가져올 만한 항목, 우선순위, 적용 방법, 가져오지 않을 항목. 미확정 후보다.
 tags: [review, backup, docker, ci, cd, jenkins, postgresql, host, observability, alerting, nginx, security, runbook]
-timestamp: 2026-11-17T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-11-17T00:00:00+09:00
 ---
 
 # 상태

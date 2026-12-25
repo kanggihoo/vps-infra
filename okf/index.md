@@ -1,5 +1,5 @@
 ---
-okf_version: "0.1"
+okf_version: "0.3"
 ---
 
 # VPS 인프라 지식 번들

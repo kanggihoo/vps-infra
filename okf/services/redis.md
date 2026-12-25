@@ -3,7 +3,9 @@ type: Service
 title: Redis
 description: 향후 서비스 캐시/세션 용도로 쓸 공통 Redis 컨테이너.
 tags: [redis, cache, acl, docker]
-timestamp: 2026-06-28T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-06-28T00:00:00+09:00
 ---
 
 # 개요

@@ -3,7 +3,9 @@ type: Architecture
 title: 시스템 아키텍처 개요
 description: Hostinger VPS 1대에서 nginx, Docker Compose, PostgreSQL, Redis가 연결되고 GitHub Actions가 배포하는 현재 구조.
 tags: [architecture, vps, docker-compose, nginx, deployment]
-timestamp: 2026-11-20T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-11-20T00:00:00+09:00
 ---
 
 # 개요

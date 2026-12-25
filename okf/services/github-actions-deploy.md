@@ -3,7 +3,9 @@ type: Deployment Service
 title: 과거 GitHub Actions SSH 배포
 description: 폐기된 과거 SSH 배포 경로를 기록한다. 현재 배포는 services/deploy.md에 있다.
 tags: [deployment, github-actions, ssh, docker-compose]
-timestamp: 2026-08-25T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-08-25T00:00:00+09:00
 ---
 
 # 상태

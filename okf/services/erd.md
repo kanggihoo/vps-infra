@@ -3,7 +3,9 @@ type: Service
 title: ERD 서빙 (Liam ERD)
 description: 프로젝트 DB 스키마의 ER 다이어그램을 erd 서브도메인에서 정적 파일로 제공한다.
 tags: [erd, liam, nginx, static, tinyauth]
-timestamp: 2026-11-27T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-11-27T00:00:00+09:00
 ---
 
 # 개요

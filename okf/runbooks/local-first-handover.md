@@ -3,7 +3,9 @@ type: Runbook
 title: 로컬 우선 인프라 인수 절차
 description: spec 0001 단계 0~5 구현 후 사용자가 직접 해야 하는 작업과 로컬 검증 명령을 정리한다.
 tags: [runbook, local-development, sops, jenkins, handover]
-timestamp: 2026-11-27T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-11-27T00:00:00+09:00
 ---
 
 > [ADR 0021](../../docs/adr/0021-remove-jenkins.md)로 Jenkins를 걷어냈다. 아래 Jenkins 관련 절차(`jenkins/.env`, 로컬 Jenkins, JCasC)는 기록이며 현재 절차가 아니다. 현재 배포는 [배포](/services/deploy.md)를 본다.

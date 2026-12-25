@@ -3,7 +3,9 @@ type: Service
 title: PostgreSQL
 description: 향후 서비스별 DB를 담을 공통 PostgreSQL 컨테이너.
 tags: [postgresql, database, docker, persistence]
-timestamp: 2026-06-28T00:00:00+09:00
+generated:
+  by: process:okf-migrate
+  at: 2026-06-28T00:00:00+09:00
 ---
 
 # 개요
