@@ -80,6 +80,73 @@ async function load<T>(path: string, signal: AbortSignal) {
   }
 }
 
+interface CurrentAlert {
+  id: string
+  title: string
+  summary: string
+  time: number
+  suppressed: boolean
+  link?: string
+}
+
+function CurrentAlerts({ revision }: { revision: string }) {
+  const [alerts, setAlerts] = useState<CurrentAlert[]>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let ctrl: AbortController | undefined
+    async function sync() {
+      ctrl?.abort()
+      if (document.hidden) return
+      ctrl = new AbortController()
+      const { signal } = ctrl
+      try {
+        const { data } = await load<CurrentAlert[]>('alerts', signal)
+        if (!signal.aborted) {
+          setAlerts(data)
+          setFailed(false)
+        }
+      } catch {
+        if (!signal.aborted) {
+          setAlerts(undefined)
+          setFailed(true)
+        }
+      }
+    }
+    void sync()
+    const timer = window.setInterval(sync, 60_000)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      ctrl?.abort()
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [revision])
+  if (!alerts) return <p role="status" className="info">
+    {failed ? 'Grafana에서 현재 경보를 확인할 수 없습니다.' : '현재 경보를 확인하고 있습니다.'}
+  </p>
+  if (!alerts.length) return (
+    <p className="info" role="status"><CheckCircle2 size={16} className="ok" />현재 Grafana 경보가 없습니다.</p>
+  )
+  return (
+    <section className="incidents" aria-label="현재 경보">
+      <strong role="status"><CircleAlert size={17} />현재 경보 {alerts.length}건</strong>
+      {alerts.map((alert) => {
+        const url = safeLink(alert.link)
+        return (
+          <div key={alert.id} className="incident">
+            <div>
+              <b>{alert.title}</b>
+              <span>{localDate(alert.time).toLocaleString('ko-KR')} 발생{alert.suppressed && ' · 알림 일시 중지'}</span>
+              <p>{alert.summary}</p>
+            </div>
+            {url && <a href={url.href} target="_blank" rel="noreferrer">Grafana 열기 <ArrowUpRight size={14}/></a>}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 function useFeed() {
   const [topics, setTopics] = useState<Topic[]>([])
   const [notes, setNotes] = useState<Note[]>([])
@@ -168,7 +235,7 @@ function useFeed() {
       stream.close()
     }
   }, [generation])
-  return { topics, notes, error, status, truncated, refresh: () => reload((v) => v + 1) }
+  return { topics, notes, error, status, truncated, generation, refresh: () => reload((v) => v + 1) }
 }
 
 function Row({
@@ -183,6 +250,8 @@ function Row({
   toggle: () => void
 }) {
   const kind = severity(item)
+  const grafana = item.topic === 'vps-alerts'
+  const phase = grafana && kind !== 'normal' ? (kind === 'ok' ? '경보 해제' : '경보 발생') : ''
   const Icon = kinds[kind].icon
   const url = safeLink(item.click)
   return (
@@ -190,7 +259,9 @@ function Row({
       <button className="row" onClick={toggle} aria-expanded={expanded}>
         <Icon size={18} className={kind} aria-label={kinds[kind].name} />
         <span className="subject">
-          {item.title.replace(/^(🚨|✅)\s*/u, '') || item.message || item.topic}
+          {phase && <span className={'phase ' + kind}>{phase}</span>}
+          {(phase ? item.title.replace(/^(?:🚨|✅)?\s*\[(?:FIRING|RESOLVED)[^\]]*\]\s*/iu, '') : item.title)
+            || item.message || item.topic}
         </span>
         <span className="source">{topic?.displayName ?? item.topic}</span>
         <time dateTime={localDate(item.time).toISOString()}>{time(item.time)}</time>
@@ -207,7 +278,7 @@ function Row({
           {!!item.tags?.length && <p className="meta">{item.tags.join(' · ')}</p>}
           {url && (
             <a href={url.href} target="_blank" rel="noreferrer">
-              원본 열기 · {url.host} <ArrowUpRight size={15} />
+              {grafana ? 'Grafana 열기' : '원본 열기'} · {url.host} <ArrowUpRight size={15} />
             </a>
           )}
         </div>
@@ -217,16 +288,19 @@ function Row({
 }
 
 function App() {
-  const { notes, topics, error, status, truncated, refresh } = useFeed()
+  const { notes, topics, error, status, truncated, generation, refresh } = useFeed()
   const [filter, select] = useState('')
   const [expanded, expand] = useState('')
   const [search, query] = useState('')
   const [dark, theme] = useState(localStorage.getItem('theme') !== 'light')
   const input = useRef<HTMLInputElement>(null)
   const active = topics.find((t) => t.name === filter)
+  const revision = generation + '/' + (notes.find((m) => m.topic === 'vps-alerts')?.id ?? '')
+  const resolved = notes.filter((m) => m.topic === 'vps-alerts' && severity(m) === 'ok')
   const important = notes.filter((m) => severity(m) === 'urgent')
   const list = (
-    filter === 'urgent' ? important : filter ? notes.filter((m) => m.topic === filter) : notes
+    filter === 'urgent' ? important : filter === 'resolved' ? resolved :
+      filter ? notes.filter((m) => m.topic === filter) : notes
   ).filter((m) =>
     [m.title, m.message, m.topic, ...(m.tags ?? [])]
       .join(' ')
@@ -290,6 +364,7 @@ function App() {
               <TriangleAlert className="urgent" size={17} />,
               important.length,
             )}
+            {nav('resolved', '경보 해제', <CheckCircle2 className="ok" size={17} />, resolved.length)}
             <h2>토픽</h2>
             {topics.map((t) =>
               nav(
@@ -308,7 +383,7 @@ function App() {
         <main>
           <div className="heading">
             <h1>
-              {active?.displayName ?? (filter === 'urgent' ? '중요 알림' : '전체 알림')}{' '}
+              {active?.displayName ?? (filter === 'urgent' ? '중요 알림' : filter === 'resolved' ? '경보 해제' : '전체 알림')}{' '}
               <span>{list.length}</span>
             </h1>
             <div className="search">
@@ -330,6 +405,9 @@ function App() {
               )}
             </div>
           </div>
+          {(!filter || filter === 'vps-alerts' || filter === 'urgent') && (
+            <CurrentAlerts revision={revision} />
+          )}
           {truncated && <p className="info">알림이 많아 최근 내역만 표시합니다.</p>}
           {active && (
             <div className="info">
@@ -343,18 +421,10 @@ function App() {
               <button onClick={() => location.reload()}>다시 열기</button>
             </div>
           )}
-          {!filter && important.length > 0 && (
-            <button className="notice" onClick={() => change('urgent')}>
-              <CircleAlert size={18} />
-              <strong>중요 알림 {important.length}건</strong>
-              <span>장애 · 배포 실패 · 높은 우선순위</span>
-              <b>모아 보기</b>
-              <ChevronDown size={15} />
-            </button>
-          )}
+          {filter === 'resolved' && <p className="info">Grafana에서 경보를 해제한 기록입니다.</p>}
           {filter === 'urgent' && (
             <p className="info">
-              장애 발생, 배포 실패, 우선순위 4 이상의 기록입니다. 현재 상태는 원본에서 확인하세요.
+              경보 발생과 배포 실패 등 중요한 기록입니다. 해제된 경보의 발생 기록도 남습니다.
             </p>
           )}
           {list.map((m, i) => (
