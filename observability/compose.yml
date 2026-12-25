@@ -186,8 +186,9 @@ services:
     image: grafana/grafana:13.2.3
     container_name: vps-grafana
     restart: unless-stopped
-    # 384m에서 기동 직후 358MiB까지 올라가 여유가 없었다(2026-10-08 로컬 실측).
-    mem_limit: 512m
+    # 512m에서 대시보드·Loki 조회 시 512MiB 상한에 도달해(cgroup memory.events max=755,
+    # 2026-12-24~25 14시간 내 5회 재시작·502 발생) 1g로 올린다(2026-12-25 VPS 실측).
+    mem_limit: 1g
     environment:
       CONFIG_SUM: ${GRAFANA_CONFIG_SUM:-}
       # GF_<섹션>_<키>는 grafana.ini의 [섹션] 키를 덮어쓴다(예: GF_SECURITY_ADMIN_USER = [security] admin_user).
