@@ -16,3 +16,9 @@
 - `probe_success`의 시계열 11개가 초기 출력에서는 같은 라벨로 보였다. Alloy job의 슬래시를 보존한 뒤 11개를 구분했고 Docker 수집 지연도 range로 확인했다.
 - nginx 최근 로그 3건과 Tempo 검색 3건, 검색된 ID의 상세 span을 조회했다. vps-info app의 10분 조회에서는 0건을 반환했다.
 - 운영 nginx와 Grafana 토큰 및 Tailscale Serve를 함께 통과하는 검증은 배포 이후에 수행한다. 로컬 검증과 실제 저장소 쿼리 검증이 그 경로를 보장하지 않는다.
+
+## 배포 후 Grafana 응답 확인
+
+2026-12-26 KST. PR #27 배포 후 VPS loopback의 nginx에 임시 SSH 터널로 접속했다. Viewer로 경보 16개와 probe 11개, nginx 로그를 확인했다. 운영 Tempo 검색의 일부 trace ID는 앞자리 0을 생략한 31자리 hex였다. 원래 CLI는 그 행을 만났을 때 검색 전체를 형식 오류로 처리했다.
+
+검색 결과의 유효한 hex ID를 32자리로 맞춘 뒤 같은 조회를 반복했다. 31자리였던 ID의 상세 span도 조회됐다. 빈 문자열, 0으로만 구성된 ID, 잘못된 문자, 32자리 초과는 계속 거부한다. nginx와 상세 조회 입력은 기존 32자리 규칙을 유지한다. `TestTempoSearchToLookup`이 검색에서 상세 조회로 넘어가는 경로를 검사한다.

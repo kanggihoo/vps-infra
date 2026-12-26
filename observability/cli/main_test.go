@@ -158,3 +158,27 @@ func TestTokenSyntax(t *testing.T) {
 		t.Fatal("newline at end")
 	}
 }
+
+func TestTempoSearchToLookup(t *testing.T) {
+	const full = "0abc1234567890abcdef1234567890ab"
+	for _, tt := range []struct{ id, want string }{
+		{full, full}, {full[1:], full}, {"1234567890abcdef", "00000000000000001234567890abcdef"},
+		{"", ""}, {full + "0", ""}, {"abc/def", ""}, {"-1", ""}, {"0000", ""},
+	} {
+		data := fmt.Sprintf(`{"traces":[{"traceID":%q,"startTimeUnixNano":"123"}]}`, tt.id)
+		got, err := decode(query{command: "traces search"}, []byte(data))
+		if tt.want == "" {
+			if err == nil {
+				t.Errorf("accepted %q", tt.id)
+			}
+			continue
+		}
+		if err != nil || len(got.Items) != 1 {
+			t.Fatalf("%q: %v", tt.id, err)
+		}
+		lookup, err := parse([]string{"traces", "get", got.Items[0]["traceId"].(string)}, time.Now())
+		if err != nil || lookup.path != proxy+"tempo/api/v2/traces/"+tt.want {
+			t.Errorf("lookup for %q: %s, %v", tt.id, lookup.path, err)
+		}
+	}
+}
