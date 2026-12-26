@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -252,6 +254,10 @@ func (r *result) logs(data []byte) error {
 	return nil
 }
 
+// Tempo search can omit leading zeroes. Return a canonical ID so a
+// subsequent lookup matches the proxy's fixed 32-hex-digit route.
+var tempoID = regexp.MustCompile(`^[0-9a-f]{1,32}$`)
+
 func (r *result) search(data []byte) error {
 	var s struct {
 		Traces []struct {
@@ -265,14 +271,14 @@ func (r *result) search(data []byte) error {
 	}
 	r.Partial = s.Metrics.CompletedJobs < s.Metrics.TotalJobs
 	for _, t := range s.Traces {
-		if !idRE.MatchString(t.TraceID) {
+		if !tempoID.MatchString(t.TraceID) || strings.TrimLeft(t.TraceID, "0") == "" {
 			return errFormat
 		}
 		ns, err := strconv.ParseInt(t.StartTimeUnixNano, 10, 64)
 		if err != nil {
 			return errFormat
 		}
-		item := row{"traceId": t.TraceID, "start": time.Unix(0, ns).UTC().Format(time.RFC3339Nano), "durationMs": t.DurationMs}
+		item := row{"traceId": fmt.Sprintf("%032s", t.TraceID), "start": time.Unix(0, ns).UTC().Format(time.RFC3339Nano), "durationMs": t.DurationMs}
 		if nameRE.MatchString(t.RootServiceName) {
 			item["rootService"] = t.RootServiceName
 		}
