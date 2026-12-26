@@ -25,6 +25,12 @@ include한다. 모든 요청이 `auth_request /tinyauth`로 `tinyauth:3000/api/a
 `auth.<도메인>/login?redirect_uri=...`로 302를 준다. `/tinyauth`는 `internal;`이고 `X-Forwarded-Host`는 `$host`로 덮어쓴다.
 세션 쿠키는 상위 도메인에 걸리므로 한 번 로그인하면 4곳을 24시간 동안 다시 묻지 않는다.
 
+# 사설 조회 경로
+
+[vps-obs](/tooling/vps-obs.md)는 별도 listener를 사용한다. `nginx/templates/vps-obs.conf.template`은
+호스트의 `127.0.0.1:9081`에만 publish하며 Grafana 조회 API 일부에 GET만 허용한다.
+요청 헤더 자동 전달을 끄고 Bearer만 넘긴다. 기존 Grafana vhost의 Remote-User 설정을 이 경로에 적용하지 않는다.
+
 # Public Routes
 
 | Hostname | 대상 | conf 파일 |

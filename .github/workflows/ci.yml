@@ -64,6 +64,11 @@ jobs:
       - name: Validate nginx templates
         run: ./scripts/test-nginx-templates.sh
 
+      - name: Test private Grafana access and vps-obs
+        run: |
+          ./scripts/test-vps-obs.sh
+          (cd observability/cli && go test -race ./... && go vet ./...)
+
       # 빠른 루프(수초). 로직 버그를 push 시점에 잡는다.
       # seam 2는 스택 기동이 필요해 CI에 두지 않는다(로컬에서 실행).
       - name: Run seam 1 (deploy target selection)

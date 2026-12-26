@@ -30,6 +30,7 @@ Hostinger VPS 인프라 프로젝트의 핵심 지식을 담는 OKF 번들.
 * [vps-info (Signal Archive)](services/vps-info.md) - 자기 레포에서 compose와 GitHub Actions CI/CD를 소유하는 첫 외부 프로젝트.
 * [nginx 리버스 프록시](services/nginx.md) - VPS의 public HTTP/HTTPS 진입점.
 * [공용 인프라 포털](services/portal.md) - 현재 구현된 public service 링크와 curated skill markdown library를 제공하는 React+Go 기반 포털.
+* [vps-obs](tooling/vps-obs.md) - 개인 Mac에서 VPS 장애 근거를 읽는 CLI.
 * [Frontend Design Skills](tooling/frontend-design-skills.md) - 포털과 frontend 작업을 위해 project scope로 설치된 Codex frontend design skill set.
 * [시스템 아키텍처 개요](architecture/system-overview.md) - Hostinger VPS 1대에서 nginx, Docker Compose, PostgreSQL, Redis가 연결되고 GitHub Actions가 배포하는 전체 구조.
 * [공용 인프라 포털 MVP 아키텍처](architecture/portal-dashboard-proposal.md) - 현재 구현된 public service 링크와 curated skill markdown library를 제공하는 React+Go 기반 포털 MVP 구조.

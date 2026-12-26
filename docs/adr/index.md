@@ -26,3 +26,5 @@
 * [보호 서브도메인을 Basic Auth 대신 Tinyauth SSO로 지킨다](0022-tinyauth-sso.md) - erd·notes·info·grafana를 nginx auth_request + Tinyauth 24시간 쿠키 세션으로 묶고, Grafana는 Auth Proxy로 바꾼다.
 * [vps-infra 알림을 자체 호스팅한 ntfy로 옮긴다](0023-ntfy.md) - Actions와 Grafana가 토픽별로 발행하고 Mac이 스트림 하나를 구독한다.
 * [GitHub Actions에서 Tailscale을 통해 VPS에 배포한다](0024-tailscale-deploy.md) - 배포 job이 OIDC로 임시 기기를 등록하고 기존 OpenSSH 강제 명령으로 배포한다.
+* [장애 조사용 Grafana MCP를 VPS에서 직접 운영한다](0025-self-hosted-grafana-mcp.md) - 운영 배포 전에 ADR 0026으로 대체했다.
+* [로컬 vps-obs CLI와 Skill로 장애를 조사한다](0026-vps-obs-cli.md) - 사설 nginx 경로에서 Grafana Viewer로 조회한다.

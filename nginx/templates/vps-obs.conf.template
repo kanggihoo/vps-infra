@@ -1,0 +1,38 @@
+# 호스트는 loopback에만 publish한다. Tailscale Serve가 이 포트로 보낸다.
+# 브라우저용 grafana vhost의 Remote-User 인증은 이 경로에서 사용하지 않는다.
+limit_conn_zone $server_name zone=obs_connections:1m;
+limit_req_zone $server_name zone=obs_queries:1m rate=3r/s;
+
+server {
+    listen 9081 default_server;
+    server_name vps-obs;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    otel_trace off;
+    # 쿼리와 인증 정보를 로그 또는 trace에 남기지 않는다.
+    access_log off;
+    error_log /dev/null;
+    limit_conn obs_connections 3;
+    limit_req zone=obs_queries burst=10 nodelay;
+    limit_req_status 429;
+    limit_conn_status 429;
+
+    location ~ "^/api/(prometheus/grafana/api/v1/rules|datasources/proxy/uid/(prometheus/api/v1/query(_range)?|loki/loki/api/v1/query_range|tempo/api/(search|v2/traces/[0-9a-f]{32})))\z" {
+        if ($request_method != GET) { return 405; }
+        if ($http_authorization !~ "^Bearer [A-Za-z0-9._=-]+\z") { return 401; }
+
+        # 요청 헤더를 통째로 복사하면 Remote-User, Cookie, 조직 헤더를 신뢰하게 된다.
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host grafana;
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header Accept application/json;
+        proxy_hide_header Set-Cookie;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 15s;
+        set $obs_grafana grafana:3000;
+        proxy_pass http://$obs_grafana$uri$is_args$args;
+    }
+
+    location / { return 404; }
+}
