@@ -21,6 +21,8 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      # vps-obs 전용. Tailscale Serve를 활성화하기 전에는 호스트 내부에서만 접근한다.
+      - "127.0.0.1:9081:9081"
     environment:
       # nginx 공식 이미지 entrypoint가 기동 시 templates/*.template을
       # envsubst로 치환해 /etc/nginx/conf.d/에 쓴다. 새 의존성이 없다.
