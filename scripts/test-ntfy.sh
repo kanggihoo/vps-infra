@@ -30,7 +30,7 @@ expect_status() {
   actual=$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' "${headers[@]}" "$NTFY_URL/$path" "$@")
   [[ "$actual" == "$expected" ]] || { echo "$path expected $expected, got $actual" >&2; exit 1; }
 }
-unset NTFY_AUTH_USERS NTFY_INFRA_TOKEN NTFY_INFO_TOKEN NTFY_GRAFANA_TOKEN NTFY_MAC_TOKEN
+unset NTFY_AUTH_USERS NTFY_INFRA_TOKEN NTFY_INFO_TOKEN NTFY_COLLECTOR_TOKEN NTFY_GRAFANA_TOKEN NTFY_MAC_TOKEN
 start_server
 expect_status 403 '' vps-deploy -d blocked
 
@@ -45,6 +45,30 @@ expect_status 403 "$NTFY_MAC_TOKEN" vps-deploy -d blocked
 expect_status 403 "$NTFY_INFRA_TOKEN" 'vps-deploy/json?poll=1'
 expect_status 403 "$NTFY_INFRA_TOKEN" vps-alerts -d blocked
 expect_status 403 "$NTFY_GRAFANA_TOKEN" vps-deploy -d blocked
+
+for token in '' "$NTFY_MAC_TOKEN" "$NTFY_INFO_TOKEN" "$NTFY_INFRA_TOKEN" "$NTFY_GRAFANA_TOKEN"; do
+  expect_status 403 "$token" vps-codex-reset -d blocked
+done
+for topic in vps-info-ci vps-info-deploy vps-alerts vps-deploy; do
+  expect_status 403 "$NTFY_COLLECTOR_TOKEN" "$topic" -d blocked
+done
+expect_status 403 "$NTFY_COLLECTOR_TOKEN" 'vps-codex-reset/json?poll=1'
+expect_status 200 "$NTFY_COLLECTOR_TOKEN" '' -H 'Content-Type: application/json' \
+  -d '{"topic":"vps-codex-reset","message":"announcement"}'
+# 예약, 동일 sequence 교체, 취소를 같은 발행 계정으로 실행한다.
+for delay in 2h 3h; do
+  expect_status 200 "$NTFY_COLLECTOR_TOKEN" '' -H 'Content-Type: application/json' \
+    -d "{\"topic\":\"vps-codex-reset\",\"message\":\"reminder\",\"delay\":\"$delay\",\"sequence_id\":\"reset-test\"}"
+done
+read_scheduled() {
+  curl -fsS --max-time 5 -H @<(printf 'Authorization: Bearer %s\n' "$NTFY_MAC_TOKEN") \
+    "$NTFY_URL/vps-codex-reset/json?poll=1&scheduled=1" |
+    jq -sc '[.[] | select(.event == "message" and .sequence_id == "reset-test")]'
+}
+read_scheduled | jq -e 'length == 1 and (.[0].time - now > 10000)' >/dev/null
+expect_status 403 "$NTFY_INFO_TOKEN" vps-codex-reset/reset-test -X DELETE
+expect_status 200 "$NTFY_COLLECTOR_TOKEN" vps-codex-reset/reset-test -X DELETE
+read_scheduled | jq -e 'length == 0' >/dev/null
 
 for topic in vps-info-ci vps-info-deploy; do
   expect_status 403 '' "$topic" -d blocked
@@ -74,6 +98,7 @@ expect_status 403 "$NTFY_GRAFANA_TOKEN" '' \
 read_topic() {
   curl -fsS --max-time 5 -H "Authorization: Bearer $NTFY_MAC_TOKEN" "$NTFY_URL/$1/json?poll=1"
 }
+read_topic vps-codex-reset | jq -se '[.[] | select(.event == "message") | .message] == ["announcement"]' >/dev/null
 read_topic vps-info-ci,vps-info-deploy | jq -se '
   (map(.topic) | sort) == ["vps-info-ci","vps-info-deploy"] and all(.[]; .message == "info result")
 ' >/dev/null

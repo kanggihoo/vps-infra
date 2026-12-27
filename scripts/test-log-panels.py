@@ -59,6 +59,12 @@ def check(base):
         tags = dict(container=container, compose_project=project, compose_service=container.removeprefix("vps-"))
         streams.append({"stream": tags, "values": [[str(now+i), line] for i, line in enumerate(lines)]})
 
+    add("vps-collector", "vps-info", [
+        json.dumps(line, separators=(",", ":")) for line in [
+            dict(event="notification.delivery", outcome="failed", topic="test", reason="HTTP 403", statusCode=403, durationMs=50),
+            dict(event="notification.queue", pending=2, overdueSeconds=601),
+        ]
+    ])
     add("vps-nginx", "vps-infra", [
         json.dumps(dict(status=status, request_uri=uri, request_time=elapsed, server_name="example.test"))
         for status, uri, elapsed in [("101", "/api/live/ws", "3800"), ("200", "/api/stream", "7200"),
@@ -114,6 +120,9 @@ def check(base):
             results = query(base, INFO, panel, target=target)
             assert len(results) == 1, results
             assert max(float(v) for _, v in results[0]["values"]) == maximum, results
+    for panel, expected in [(17, 1), (18, 50), (19, 2), (20, 601), (21, 1), (22, 1)]:
+        results = query(base, INFO, panel)
+        assert len(results) == 1 and max(float(v) for _, v in results[0]["values"]) == expected, (panel, results)
     attempts = str(query(base, INFO, 13))
     assert "Entry" in attempts
     assert "read timeout" in attempts and "upstream-status" in attempts
@@ -180,6 +189,18 @@ def check_alerts(base):
         [dict(server_name='info.local', status=s) for s in ['502', '504', '502', '502', '504', '500']]
         + [dict(server_name='other.local', status='502')],
     )
+    alert = dict(event="notification.delivery", topic="vps-codex-reset", outcome="failed")
+    send("collector", [
+        dict(alert, outcome="pending", reason="HTTP 503"), dict(alert, reason="HTTP 503"),
+        dict(alert, reason="HTTP 403"), dict(event="notification.queue", pending=1, overdueSeconds=601),
+        dict(event="notification.worker", outcome="failed"),
+    ])
+    assert read("info-notification-auth") == [({"topic": alert["topic"], "reason": "HTTP 403"}, 1)]
+    assert read("info-notification-failure") == [({"topic": alert["topic"], "reason": "HTTP 503"}, 1)]
+    assert read("info-notification-worker") == [({}, 1)]
+    assert read("info-notification-late") == [({}, 601)]
+    send("collector", [dict(event="notification.queue", pending=0, overdueSeconds=0)])
+    assert read("info-notification-late") == [({}, 0)]
     assert read('info-api-errors') == [({}, 5)]
     assert read('info-api-latency') == [({}, 2500)]
     assert read('info-collector-idle') == [({}, 4)]

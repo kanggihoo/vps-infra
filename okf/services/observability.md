@@ -101,6 +101,13 @@ Alloy 교체 후 로그만 보이면 nginx의 OTel 전송 오류를 확인한다
 - 최근 요청 또는 수집 로그를 펼쳐 `View trace`를 누르거나 `Recent traces`의 Trace ID를 연다. Tempo에서 `resource.service.namespace = "vps-info"`로 검색한다. 앱 요청은 nginx → app → PostgreSQL, 독립 수집은 collector → HTTP·PostgreSQL 순서로 본다. 내부 직접 호출에는 nginx가 없다. DB 연결 대기와 쿼리 시간을 구분하며 외부 HTTP 시간은 응답 헤더 수신까지다.
 - app과 collector는 `vps_proxy`에서 `http://alloy:4318/v1/traces`로 전송한다. 로그에 ID가 있어도 72시간이 지나면 Tempo에서 찾을 수 없다. 방금 발생한 작업은 전송과 검색 반영에 몇 초가 걸린다.
 
+## Feed 알림 발송
+
+VPS Info 패널 17~22는 collector의 `notification.delivery`, `notification.queue` 로그로 요청 결과, 응답 p95, 미처리 건수, 기한 초과 시간, HTTP 상태와 최종 실패 원인을 표시한다.
+`accepted`는 ntfy 접수, `pending`은 재시도 예정이다. 유휴 상태에서는 마지막 0건 이후 대기열 로그를 생략한다. 빈 구간은 collector 상태와 함께 확인한다.
+최종 실패 경보가 조회 구간을 벗어나 해제돼도 실패했던 알림이 재발송되지는 않는다. 관리 화면의 알림 발송 탭에서 원인과 시도 내역을 확인하고 기한 내에 재발송한다.
+권한 오류는 양쪽 SOPS의 수집기 토큰 일치 여부와 토픽 ACL을 점검한다. 장애 경보 수신 경로는 기존 Grafana 계정과 `vps-alerts` 토픽이다.
+
 # Docker 상태 수집
 
 `docker-state`는 15초 간격으로 Docker API에서 목록과 inspect 결과를 읽고 공유 볼륨의 `docker.prom`을 원자적으로 교체한다.
@@ -159,6 +166,10 @@ Alloy의 수집 경로와 로그 가공은 `observability/alloy/config.alloy` �
 | VPS Info API latency | 10분간 요청 20건 이상이고 p95가 2초를 초과한 상태로 5분 지속 |
 | VPS Info repeated Feed failures | 최근 2시간 안에 실행된 Feed별 마지막 결과에서 연속 실패 3회 이상 |
 | VPS Info Collector inactive | 최근 2시간 동안 Collector의 Feed 수집 완료 로그가 없는 상태로 5분 지속 |
+| VPS Info notification failed | 최근 10분간 최종 실패가 한 건 이상이다. 토픽과 오류별로 묶고 인증·권한 오류는 따로 보낸다 |
+| VPS Info notification access denied | 최근 10분간 ntfy HTTP 401 또는 403 최종 실패가 한 건 이상이다 |
+| VPS Info notification overdue | 대기열의 가장 오래된 요청 기한 또는 선점 만료 시각에서 600초가 넘었다. 최근 2분 내 마지막 값을 사용한다 |
+| VPS Info notification worker failed | 최근 10분간 알림 대기열 처리 자체가 한 번 이상 실패했다 |
 | VPS Info Entry prefetch failures | 최근 1시간 동안 원문 미리 수집 10건 이상, 실패율 50% 초과 |
 | NGINX gateway errors | 호스트별로 최근 5분간 502와 504 응답이 합계 5건 이상 |
 

@@ -36,6 +36,7 @@ vps-info main push -> GitHub Actions (ADR 0019)
 -> notify: ntfy vps-info-deploy (재시도가 있으면 최종 결과만)
 ```
 
+- Feed 알림은 [ntfy](ntfy.md)의 `info-collector` 계정으로 보낸다. 두 레포의 운영 SOPS에 같은 `NTFY_COLLECTOR_TOKEN`을 저장하고 vps-info에서는 collector에만 주입한다. 수집기와 Actions의 토큰을 서로 바꿔 쓰지 않는다.
 - [ntfy](ntfy.md)의 전용 계정 `info-ci`는 두 토픽에만 발행한다. 이 레포의 Actions에 vps-infra 운영 SOPS의 `NTFY_INFO_TOKEN`을 `NTFY_TOKEN`으로 등록한다.
 - nginx는 서비스 이름 `app` 대신 `vps_proxy` alias `vps-info-app`으로 찾는다. 공유 네트워크에서
   서비스 이름이 겹치면 Docker DNS가 요청을 나눠 보낸다.

@@ -33,7 +33,7 @@ func readCatalog(path string) (catalog, error) {
 	valid := regexp.MustCompile(`^vps-[a-z0-9_-]{1,60}$`)
 	seen := map[string]bool{}
 	for _, t := range c.Topics {
-		if !valid.MatchString(t.Name) || seen[t.Name] || t.DisplayName == "" || (t.Publisher != "infra-ci" && t.Publisher != "info-ci" && t.Publisher != "grafana") {
+		if !valid.MatchString(t.Name) || seen[t.Name] || t.DisplayName == "" || (t.Publisher != "infra-ci" && t.Publisher != "info-ci" && t.Publisher != "info-collector" && t.Publisher != "grafana") {
 			return c, fmt.Errorf("invalid or duplicate topic %q", t.Name)
 		}
 		seen[t.Name] = true
