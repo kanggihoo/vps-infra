@@ -7,14 +7,14 @@ if [[ -t 1 ]]; then
 fi
 
 users=()
-for user in infra-ci info-ci grafana mac; do
+for user in infra-ci info-ci info-collector grafana mac; do
   # ntfy는 토큰 전용 계정에도 bcrypt 해시를 요구한다. 원본 비밀번호는 버린다.
   hash=$(openssl rand -hex 32 | htpasswd -niBC 10 "$user")
   users+=("$hash:user")
 done
 IFS=,
 printf "NTFY_AUTH_USERS='%s'\n" "${users[*]}"
-for key in INFRA INFO GRAFANA MAC; do
+for key in INFRA INFO COLLECTOR GRAFANA MAC; do
   token=$(openssl rand -hex 15)
   printf 'NTFY_%s_TOKEN=tk_%s\n' "$key" "${token:0:29}"
 done

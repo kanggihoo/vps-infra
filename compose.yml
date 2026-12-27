@@ -133,7 +133,7 @@ services:
       # 배포 전 tools 빌드와 .env.example은 자격 증명이 없어도 파싱돼야 한다.
       NTFY_AUTH_USERS: ${NTFY_AUTH_USERS:-}
       NTFY_WEB_ROOT: disable
-      NTFY_AUTH_TOKENS: "infra-ci:${NTFY_INFRA_TOKEN:-},info-ci:${NTFY_INFO_TOKEN:-},grafana:${NTFY_GRAFANA_TOKEN:-},mac:${NTFY_MAC_TOKEN:-}"
+      NTFY_AUTH_TOKENS: "infra-ci:${NTFY_INFRA_TOKEN:-},info-ci:${NTFY_INFO_TOKEN:-},info-collector:${NTFY_COLLECTOR_TOKEN:-},grafana:${NTFY_GRAFANA_TOKEN:-},mac:${NTFY_MAC_TOKEN:-}"
     networks:
       - proxy
     volumes:

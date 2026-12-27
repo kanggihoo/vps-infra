@@ -28,3 +28,4 @@
 * [GitHub Actions에서 Tailscale을 통해 VPS에 배포한다](0024-tailscale-deploy.md) - 배포 job이 OIDC로 임시 기기를 등록하고 기존 OpenSSH 강제 명령으로 배포한다.
 * [장애 조사용 Grafana MCP를 VPS에서 직접 운영한다](0025-self-hosted-grafana-mcp.md) - 운영 배포 전에 ADR 0026으로 대체했다.
 * [로컬 vps-obs CLI와 Skill로 장애를 조사한다](0026-vps-obs-cli.md) - 사설 nginx 경로에서 Grafana Viewer로 조회한다.
+* [Feed 알림 발행 권한을 CI와 분리한다](0027-collector-notifications.md) - 전용 발행 계정과 발송 장애의 관측 경계를 정한다.

@@ -98,7 +98,7 @@ if [ "${TLS_MODE:-none}" = "live" ]; then
     echo "[deploy] TLS_MODE=live에서는 TINYAUTH_OAUTH_WHITELIST가 필요하다" >&2
     exit 2
   fi
-  if [[ -z "${NTFY_AUTH_USERS:-}" || -z "${NTFY_INFRA_TOKEN:-}" || -z "${NTFY_INFO_TOKEN:-}" || -z "${NTFY_GRAFANA_TOKEN:-}" || -z "${NTFY_MAC_TOKEN:-}" ]]; then
+  if [[ -z "${NTFY_AUTH_USERS:-}" || -z "${NTFY_INFRA_TOKEN:-}" || -z "${NTFY_INFO_TOKEN:-}" || -z "${NTFY_COLLECTOR_TOKEN:-}" || -z "${NTFY_GRAFANA_TOKEN:-}" || -z "${NTFY_MAC_TOKEN:-}" ]]; then
     echo "[deploy] TLS_MODE=live에서는 ntfy 계정과 발행·구독 토큰이 필요하다" >&2
     exit 2
   fi
