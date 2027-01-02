@@ -1,5 +1,8 @@
 # 변경 기록
 
+## 2027-01-02
+* [인프라 CI와 배포](/services/deploy.md)에서 검사 여섯 개를 병렬로 실행한다. 문서와 Mac용 vps-obs CLI만 바뀌면 VPS에서 미배포 변경을 확인한 뒤 이미지 게시와 서비스 재배포를 생략한다.
+
 ## 2026-12-25
 * [관측 스택](/services/observability.md)에 VPS Info와 NGINX 경보를 추가하고 Grafana 패널을 연결했다. [알림 센터](/services/ntfy.md)는 현재 경보와 해제 기록을 따로 표시한다.
 * OKF 문서 형식을 v0.3으로 올렸다. 기존 변경 시각을 `generated.at`에 보존하고 [인프라 리뷰](/architecture/infra-review-2026-09-11.md)의 출처 9개를 `sources`로 옮겼다.

@@ -31,8 +31,8 @@ if ! changed="$(git -c core.quotePath=false diff --no-renames --name-only "$befo
   exit 1
 fi
 
-# 루트 Markdown만 문서로 취급한다. portal/public/skills/*.md는 서비스 콘텐츠다.
-if ! grep -qvE '^(docs/|okf/|[^/]+[.]md$)' <<<"$changed"; then
+# Mac에서만 사용하는 vps-obs CLI와 문서만 바뀌면 배포를 생략한다. portal/public/skills/*.md는 서비스 콘텐츠다.
+if ! grep -qvE '^(docs/|okf/|observability/cli/|[^/]+[.]md$)' <<<"$changed"; then
   echo none
 elif ! grep -qv '^portal/' <<<"$changed"; then
   echo portal

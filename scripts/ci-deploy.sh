@@ -7,7 +7,7 @@
 #
 # <sha>     배포할 main 커밋(40자). checkout을 이 커밋으로 맞춘다. 롤백은 이전 main SHA를 넘긴다.
 # target    auto(기본) = 마지막 성공 배포부터의 누적 변경으로 판정(select-target.sh). 판정할 수 없으면 실패한다.
-#           check-docs = 이미지 게시 전에 문서만 바뀌었는지 확인하고, 해당하면 성공 SHA만 갱신한다.
+#           check-docs = 이미지 게시 전에 문서와 로컬 CLI만 바뀌었는지 확인하고, 해당하면 성공 SHA만 갱신한다.
 #           all|portal|observability = 판정을 건너뛰고 그 대상으로 배포한다(재배포, 롤백).
 #
 # 판정·배포·검사 로직은 select-target.sh, secrets.sh, deploy.sh, healthcheck.sh에 있고 여기는 순서만 정한다.

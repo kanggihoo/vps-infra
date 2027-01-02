@@ -103,7 +103,27 @@ echo note > scripts/help.md
 git add -A && git commit -qm nested-markdown
 nested_markdown="$(git rev-parse HEAD)"
 
+mkdir -p observability/cli
+echo cli > observability/cli/results.go
+git add -A && git commit -qm cli-only
+cli_only="$(git rev-parse HEAD)"
+echo note >> docs/guide.md
+git add -A && git commit -qm cli-docs
+cli_docs="$(git rev-parse HEAD)"
+echo cli2 >> observability/cli/results.go
+echo rule >> observability/config.alloy
+git add -A && git commit -qm cli-observability
+cli_observability="$(git rev-parse HEAD)"
+git mv portal/App.tsx observability/cli/moved.go
+git commit -qm move-portal-to-cli
+cli_move="$(git rev-parse HEAD)"
+
 # --- 검증 ---
+expect "Mac CLI만 수정하면 none" none 0 "$nested_markdown" "$cli_only"
+expect "CLI와 문서를 함께 수정하면 none" none 0 "$nested_markdown" "$cli_docs"
+expect "CLI와 관측 설정을 함께 바꾸면 observability" observability 0 "$cli_docs" "$cli_observability"
+expect "미배포 nginx 변경 뒤 CLI를 수정하면 all" all 0 "$moved" "$cli_only"
+expect "서비스 파일을 CLI로 옮겨도 삭제를 감지한다" all 0 "$cli_observability" "$cli_move"
 expect "문서와 증빙 파일만 바뀌면 none" none 0 "$portal_and_observability" "$docs"
 expect "루트 Markdown만 바뀌면 none" none 0 "$docs_and_infra" "$root_markdown"
 expect "Portal이 제공하는 Markdown은 portal" portal 0 "$docs" "$content"

@@ -20,8 +20,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # push 범위는 VPS에 문서 변경 여부를 물을 때만 쓴다. 최종 판정은 VPS의 누적 diff다.
-      - name: Check for a documentation-only push
+      # 문서·로컬 CLI 변경은 기존 check-docs 경로로 보낸다. 최종 판정은 VPS의 누적 diff다.
+      - name: Check for docs or local CLI changes only
         id: changes
         if: github.event_name == 'push'
         env:
@@ -47,27 +47,9 @@ jobs:
           fi
           ./scripts/test-ntfy.sh
 
-      - name: Build and test notification dashboard
-        run: docker build ./notification
-
-      - name: Test Docker metrics and dashboard JSON
-        run: |
-          python3 -B -m unittest discover -s observability/docker-state
-          python3 -m pip install PyYAML==6.0.3
-          python3 scripts/test-alerts.py
-          python3 scripts/test-log-panels.py
-          for dashboard in observability/grafana/dashboards/*/*.json; do
-            jq -e '.uid and .title and (.panels | length > 0)' "$dashboard" >/dev/null
-          done
-
       # 로컬 모드와 VPS 모드로 렌더해 `nginx -t`로 문법을 본다. 로컬에서도 같은 스크립트를 쓴다.
       - name: Validate nginx templates
         run: ./scripts/test-nginx-templates.sh
-
-      - name: Test private Grafana access and vps-obs
-        run: |
-          ./scripts/test-vps-obs.sh
-          (cd observability/cli && go test -race ./... && go vet ./...)
 
       # 빠른 루프(수초). 로직 버그를 push 시점에 잡는다.
       # seam 2는 스택 기동이 필요해 CI에 두지 않는다(로컬에서 실행).
@@ -90,6 +72,45 @@ jobs:
 
       - name: Verify SOPS files are encrypted
         run: ./scripts/check-sops.sh
+
+  notification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and test notification dashboard
+        run: docker build ./notification
+
+  observability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test Docker metrics and dashboard JSON
+        run: |
+          python3 -B -m unittest discover -s observability/docker-state
+          python3 -m pip install PyYAML==6.0.3
+          python3 scripts/test-alerts.py
+          python3 scripts/test-log-panels.py
+          for dashboard in observability/grafana/dashboards/*/*.json; do
+            jq -e '.uid and .title and (.panels | length > 0)' "$dashboard" >/dev/null
+          done
+
+  vps-obs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test private Grafana access and vps-obs
+        run: |
+          ./scripts/test-vps-obs.sh
+          (cd observability/cli && go test -race ./... && go vet ./...)
 
   gitleaks:
     runs-on: ubuntu-latest
@@ -116,15 +137,13 @@ jobs:
 
   gate:
     if: always()
-    needs: [validate, gitleaks, portal-build]
+    needs: [validate, notification, observability, vps-obs, gitleaks, portal-build]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Require all CI jobs to pass
         env:
-          VALIDATE: ${{ needs.validate.result }}
-          GITLEAKS: ${{ needs.gitleaks.result }}
-          PORTAL_BUILD: ${{ needs.portal-build.result }}
+          JOBS: ${{ toJSON(needs) }}
         run: |
-          printf 'validate=%s gitleaks=%s portal-build=%s\n' "$VALIDATE" "$GITLEAKS" "$PORTAL_BUILD"
-          [[ "$VALIDATE" == success && "$GITLEAKS" == success && "$PORTAL_BUILD" == success ]]
+          jq -r 'to_entries[] | "\(.key)=\(.value.result)"' <<< "$JOBS"
+          jq -e 'all(.[]; .result == "success")' <<< "$JOBS" >/dev/null
