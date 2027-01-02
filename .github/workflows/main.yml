@@ -16,7 +16,7 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  # 문서 push만 먼저 확인한다. 밀린 배포가 있으면 새 SHA로 이미지를 게시하고 auto로 배포한다.
+  # 문서·로컬 CLI만 바뀐 push를 먼저 확인한다. 밀린 배포가 있으면 새 SHA로 이미지를 게시하고 auto로 배포한다.
   check_docs:
     needs: ci
     if: needs.ci.outputs.docs_only == 'true'
@@ -56,7 +56,7 @@ jobs:
       use-ghcr: ${{ vars.PORTAL_GHCR_DEPLOY == 'true' }}
     secrets: *deploy_secrets
 
-  # 문서만 반영했거나 실행이 취소됐으면 ntfy 배포 알림을 보내지 않는다.
+  # 문서·로컬 CLI만 반영했거나 실행이 취소됐으면 ntfy 배포 알림을 보내지 않는다.
   notify:
     needs: [ci, check_docs, publish, deploy]
     if: >-
